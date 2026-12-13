@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -23,6 +25,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import com.aether.player.data.AudioSort
+import com.aether.player.data.AudioTrack
+import com.aether.player.data.LocalAudioRepository
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -117,13 +123,13 @@ fun AetherApp(
 
             when (page) {
                 "本地" -> LocalPage(
-                    hasAudioPermission,
-                    onRequestPermission
+                    hasAudioPermission = hasAudioPermission,
+                    onRequestPermission = onRequestPermission
                 )
 
                 "播放" -> SimplePage(
                     "正在播放",
-                    "你的音乐，即将开始。"
+                    "播放界面将在后续步骤接入。"
                 )
 
                 else -> SimplePage(
@@ -168,7 +174,55 @@ fun LocalPage(
     hasAudioPermission: Boolean,
     onRequestPermission: () -> Unit
 ) {
-    Column {
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    var songs by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    var selectedSort by remember {
+        mutableStateOf(AudioSort.DATE_MODIFIED)
+    }
+
+    var ascending by remember {
+        mutableStateOf(false)
+    }
+
+    var sortMenuExpanded by remember {
+        mutableStateOf(false)
+    }
+
+    var selectedSong by remember {
+        mutableStateOf<AudioTrack?>(null)
+    }
+
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(hasAudioPermission, selectedSort, ascending) {
+        if (hasAudioPermission) {
+            isLoading = true
+            errorMessage = null
+
+            try {
+                val repository = LocalAudioRepository(context)
+
+                songs = repository.getSongs(
+                    sort = selectedSort,
+                    ascending = ascending
+                )
+            } catch (e: Exception) {
+                errorMessage = e.message ?: "读取音乐失败"
+            }
+
+            isLoading = false
+        } else {
+            songs = emptyList()
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Text(
             text = "你的音乐",
             fontSize = 30.sp,
@@ -185,60 +239,256 @@ fun LocalPage(
             color = Color.LightGray
         )
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(18.dp))
 
-        GlassPanel {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "♫",
-                    fontSize = 48.sp,
-                    color = Accent
-                )
+        if (!hasAudioPermission) {
+            GlassPanel {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "♫",
+                        fontSize = 48.sp,
+                        color = Accent
+                    )
 
-                Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "需要访问本地音乐",
+                        color = Color.White,
+                        fontSize = 17.sp
+                    )
 
-                Text(
-                    text = if (hasAudioPermission)
-                        "音乐权限已授权"
-                    else
-                        "需要访问本地音乐",
-                    fontSize = 17.sp,
-                    color = Color.White,
-                    fontWeight = FontWeight.Medium
-                )
+                    Spacer(Modifier.height(16.dp))
 
-                Spacer(Modifier.height(8.dp))
-
-                Text(
-                    text = if (hasAudioPermission)
-                        "准备扫描你的本地音乐"
-                    else
-                        "授权后即可读取手机中的音乐",
-                    fontSize = 12.sp,
-                    color = Color.LightGray
-                )
-
-                if (!hasAudioPermission) {
-                    Spacer(Modifier.height(20.dp))
-
-                    Button(
-                        onClick = onRequestPermission,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Accent,
-                            contentColor = Background
-                        )
-                    ) {
+                    Button(onClick = onRequestPermission) {
                         Text("授权访问音乐")
                     }
                 }
             }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "${songs.size} 首歌曲",
+                    color = Color.LightGray,
+                    fontSize = 13.sp
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box {
+                        TextButton(
+                            onClick = {
+                                sortMenuExpanded = true
+                            }
+                        ) {
+                            Text(
+                                text = when (selectedSort) {
+                                    AudioSort.DATE_MODIFIED -> "修改时间"
+                                    AudioSort.DATE_ADDED -> "添加时间"
+                                    AudioSort.TITLE -> "歌曲名称"
+                                    AudioSort.ARTIST -> "艺术家"
+                                    AudioSort.ALBUM -> "专辑"
+                                    AudioSort.DURATION -> "时长"
+                                },
+                                color = Accent
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = sortMenuExpanded,
+                            onDismissRequest = {
+                                sortMenuExpanded = false
+                            }
+                        ) {
+                            AudioSort.values().forEach { sort ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            when (sort) {
+                                                AudioSort.DATE_MODIFIED -> "修改时间"
+                                                AudioSort.DATE_ADDED -> "添加时间"
+                                                AudioSort.TITLE -> "歌曲名称"
+                                                AudioSort.ARTIST -> "艺术家"
+                                                AudioSort.ALBUM -> "专辑"
+                                                AudioSort.DURATION -> "时长"
+                                            }
+                                        )
+                                    },
+                                    onClick = {
+                                        selectedSort = sort
+                                        sortMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    TextButton(
+                        onClick = {
+                            ascending = !ascending
+                        }
+                    ) {
+                        Text(
+                            text = if (ascending) "正序 ↑" else "倒序 ↓",
+                            color = Accent
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            if (isLoading) {
+                Text(
+                    text = "正在扫描本地音乐…",
+                    color = Color.LightGray
+                )
+            } else if (errorMessage != null) {
+                Text(
+                    text = "读取失败：$errorMessage",
+                    color = Color(0xFFFF9999)
+                )
+            } else if (songs.isEmpty()) {
+                GlassPanel {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "♫",
+                            fontSize = 42.sp,
+                            color = Accent
+                        )
+
+                        Text(
+                            text = "暂未找到本地歌曲",
+                            color = Color.White
+                        )
+
+                        Text(
+                            text = "请检查手机中是否存有音乐文件",
+                            color = Color.LightGray,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+            } else {
+                GlassPanel {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 520.dp)
+                            .padding(horizontal = 12.dp),
+                        contentPadding = PaddingValues(vertical = 8.dp)
+                    ) {
+                        items(
+                            items = songs,
+                            key = { it.id }
+                        ) { song ->
+                            Column {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedSong = song
+                                        }
+                                        .padding(vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "♫",
+                                        fontSize = 22.sp,
+                                        color = Accent,
+                                        modifier = Modifier.width(38.dp)
+                                    )
+
+                                    Column(
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = song.title,
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1
+                                        )
+
+                                        Text(
+                                            text = "${song.artist} · ${song.album}",
+                                            color = Color.LightGray,
+                                            fontSize = 11.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+
+                                    Text(
+                                        text = formatDuration(song.duration),
+                                        color = Color.LightGray,
+                                        fontSize = 11.sp
+                                    )
+                                }
+
+                                HorizontalDivider(
+                                    color = Color.White.copy(alpha = 0.08f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            selectedSong?.let { song ->
+                Spacer(Modifier.height(10.dp))
+
+                Text(
+                    text = "已选择：${song.title}（播放功能下一步接入）",
+                    color = Accent,
+                    fontSize = 12.sp,
+                    maxLines = 1
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            TextButton(
+                onClick = {
+                    scope.launch {
+                        isLoading = true
+                        try {
+                            songs = LocalAudioRepository(context).getSongs(
+                                sort = selectedSort,
+                                ascending = ascending
+                            )
+                            errorMessage = null
+                        } catch (e: Exception) {
+                            errorMessage = e.message ?: "扫描失败"
+                        }
+                        isLoading = false
+                    }
+                }
+            ) {
+                Text("重新扫描音乐", color = Accent)
+            }
         }
     }
+}
+
+fun formatDuration(duration: Long): String {
+    val totalSeconds = duration / 1000
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+
+    return "%d:%02d".format(minutes, seconds)
 }
 
 @Composable
