@@ -13,7 +13,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,9 +35,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private val CapsuleText = Color.White
-private val CapsuleMuted = Color.White.copy(alpha = 0.58f)
-
 @Composable
 fun PlaybackCapsule(
     song: AudioTrack?,
@@ -45,20 +44,34 @@ fun PlaybackCapsule(
 ) {
     val context = LocalContext.current
 
-    var position by remember { mutableLongStateOf(0L) }
-    var duration by remember { mutableLongStateOf(0L) }
+    var position by remember {
+        mutableLongStateOf(0L)
+    }
+
+    var duration by remember {
+        mutableLongStateOf(0L)
+    }
 
     LaunchedEffect(song?.uri, isPlaying) {
         while (true) {
-            position = audioPlayer.getCurrentPosition().coerceAtLeast(0L)
-            duration = audioPlayer.getDuration().coerceAtLeast(0L)
+            position = runCatching {
+                audioPlayer.getCurrentPosition().coerceAtLeast(0L)
+            }.getOrDefault(0L)
+
+            duration = runCatching {
+                audioPlayer.getDuration().coerceAtLeast(0L)
+            }.getOrDefault(0L)
+
             delay(350)
         }
     }
 
     val progress = if (duration > 0L) {
-        (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-    } else 0f
+        (position.toFloat() / duration.toFloat())
+            .coerceIn(0f, 1f)
+    } else {
+        0f
+    }
 
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
@@ -70,22 +83,31 @@ fun PlaybackCapsule(
         key1 = song?.uri
     ) {
         value = null
+
         val uri = song?.uri ?: return@produceState
 
         value = withContext(Dispatchers.IO) {
             val retriever = MediaMetadataRetriever()
+
             try {
                 retriever.setDataSource(context, uri)
+
                 val bytes = retriever.embeddedPicture
+
                 if (bytes != null) {
-                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                } else null
+                    BitmapFactory.decodeByteArray(
+                        bytes,
+                        0,
+                        bytes.size
+                    )
+                } else {
+                    null
+                }
             } catch (_: Exception) {
                 null
             } finally {
-                try {
+                runCatching {
                     retriever.release()
-                } catch (_: Exception) {
                 }
             }
         }
@@ -95,21 +117,25 @@ fun PlaybackCapsule(
         modifier = Modifier
             .fillMaxWidth()
             .border(
-                1.dp,
-                Color.White.copy(alpha = 0.20f),
-                RoundedCornerShape(25.dp)
+                width = 1.dp,
+                brush = Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = 0.34f),
+                        Color.White.copy(alpha = 0.06f),
+                        Color.White.copy(alpha = 0.20f)
+                    )
+                ),
+                shape = RoundedCornerShape(27.dp)
             )
             .clickable(onClick = onOpenPlayer),
-        shape = RoundedCornerShape(25.dp),
-        color = Color(0xFF26334D).copy(alpha = 0.82f),
-        shadowElevation = 14.dp
+        shape = RoundedCornerShape(27.dp),
+        color = Color(0xCC202C43),
+        shadowElevation = 16.dp
     ) {
         Column(
             modifier = Modifier.padding(
-                start = 12.dp,
-                end = 12.dp,
-                top = 10.dp,
-                bottom = 9.dp
+                horizontal = 13.dp,
+                vertical = 11.dp
             )
         ) {
             Row(
@@ -160,8 +186,8 @@ fun PlaybackCapsule(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        song?.title ?: "尚未播放",
-                        color = CapsuleText,
+                        text = song?.title ?: "尚未播放",
+                        color = Color.White,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -171,8 +197,8 @@ fun PlaybackCapsule(
                     Spacer(Modifier.height(4.dp))
 
                     Text(
-                        song?.artist ?: "选择一首音乐开始播放",
-                        color = CapsuleMuted,
+                        text = song?.artist ?: "选择一首音乐开始播放",
+                        color = Color.White.copy(alpha = 0.62f),
                         fontSize = 11.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -185,8 +211,8 @@ fun PlaybackCapsule(
                     }
                 ) {
                     Text(
-                        "Ⅱ",
-                        color = CapsuleText,
+                        "◀|",
+                        color = Color.White,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -211,9 +237,9 @@ fun PlaybackCapsule(
                     }
                 ) {
                     Text(
-                        "»",
-                        color = CapsuleText,
-                        fontSize = 23.sp,
+                        "|▶",
+                        color = Color.White,
+                        fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -227,7 +253,7 @@ fun PlaybackCapsule(
             ) {
                 Text(
                     formatDuration(position),
-                    color = CapsuleMuted,
+                    color = Color.White.copy(alpha = 0.58f),
                     fontSize = 9.sp
                 )
 
@@ -238,7 +264,9 @@ fun PlaybackCapsule(
                         .weight(1f)
                         .height(3.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.16f))
+                        .background(
+                            Color.White.copy(alpha = 0.16f)
+                        )
                 ) {
                     Box(
                         modifier = Modifier
@@ -260,7 +288,7 @@ fun PlaybackCapsule(
 
                 Text(
                     formatDuration(duration),
-                    color = CapsuleMuted,
+                    color = Color.White.copy(alpha = 0.58f),
                     fontSize = 9.sp
                 )
             }
