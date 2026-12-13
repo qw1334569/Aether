@@ -1,3 +1,4 @@
+
 package com.aether.player
 
 import android.Manifest
@@ -45,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.media3.common.Player
 import com.aether.player.data.AudioSort
 import com.aether.player.data.AudioTrack
 import com.aether.player.data.LocalAudioRepository
@@ -286,6 +288,44 @@ fun AetherApp(
     var currentSong by remember { mutableStateOf<AudioTrack?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
 
+    var currentPlaylist by remember {
+        mutableStateOf<List<AudioTrack>>(emptyList())
+    }
+
+    // 确保监听器始终读取最新播放列表，避免捕获旧列表
+    val latestPlaylist by rememberUpdatedState(currentPlaylist)
+
+    // 监听 ExoPlayer 的真实播放状态和歌曲切换
+    DisposableEffect(audioPlayer) {
+        val listener = object : Player.Listener {
+
+            override fun onMediaItemTransition(
+                mediaItem: androidx.media3.common.MediaItem?,
+                reason: Int
+            ) {
+                val index = audioPlayer.exoPlayer.currentMediaItemIndex
+                currentSong = latestPlaylist.getOrNull(index)
+            }
+
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                isPlaying = audioPlayer.isPlaying()
+            }
+        }
+
+        audioPlayer.addListener(listener)
+
+        // 同步进入页面时的实际状态
+        isPlaying = audioPlayer.isPlaying()
+
+        onDispose {
+            audioPlayer.removeListener(listener)
+        }
+    }
+
     var headerCollapse by remember {
         mutableFloatStateOf(0f)
     }
@@ -421,14 +461,18 @@ fun AetherApp(
                                 ).coerceIn(0f, 1f)
                             },
                             onPlaySong = { songs, index ->
-                                audioPlayer.playPlaylist(
-                                    songs.map { it.uri },
-                                    index
-                                )
-                                currentSong = songs[index]
-                                isPlaying = true
-                                page = "播放"
-                                headerCollapse = 0f
+                                if (index in songs.indices) {
+                                    currentPlaylist = songs
+                                    currentSong = songs[index]
+
+                                    audioPlayer.playPlaylist(
+                                        songs.map { it.uri },
+                                        index
+                                    )
+
+                                    page = "播放"
+                                    headerCollapse = 0f
+                                }
                             }
                         )
 
@@ -438,15 +482,12 @@ fun AetherApp(
                             colors = colors,
                             onToggle = {
                                 audioPlayer.togglePlayPause()
-                                isPlaying = audioPlayer.isPlaying()
                             },
                             onNext = {
                                 audioPlayer.next()
-                                isPlaying = audioPlayer.isPlaying()
                             },
                             onPrevious = {
                                 audioPlayer.previous()
-                                isPlaying = audioPlayer.isPlaying()
                             }
                         )
 
