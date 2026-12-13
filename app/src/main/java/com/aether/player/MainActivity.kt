@@ -1,4 +1,3 @@
-
 package com.aether.player
 
 import android.Manifest
@@ -65,9 +64,9 @@ enum class SongDensity(
     val artworkSize: Int,
     val rowPadding: Int
 ) {
-    COMPACT("紧凑", 42, 8),
-    STANDARD("标准", 54, 12),
-    RELAXED("宽松", 66, 16)
+    COMPACT("紧凑", 46, 8),
+    STANDARD("标准", 58, 12),
+    RELAXED("宽松", 70, 16)
 }
 
 enum class ThemePreset(val label: String) {
@@ -88,7 +87,7 @@ data class ListSettings(
     val density: SongDensity = SongDensity.STANDARD,
     val rowSpacing: Float = 8f,
     val artworkSpacing: Float = 12f,
-    val sidePadding: Float = 12f,
+    val sidePadding: Float = 4f,
     val textSpacing: Float = 4f,
     val dividerEnabled: Boolean = true,
     val dividerStyle: DividerStyle = DividerStyle.SOLID,
@@ -180,7 +179,7 @@ private fun loadSettings(context: Context): ListSettings {
 
         rowSpacing = p.getFloat("rowSpacing", 8f),
         artworkSpacing = p.getFloat("artworkSpacing", 12f),
-        sidePadding = p.getFloat("sidePadding", 12f),
+        sidePadding = p.getFloat("sidePadding", 4f),
         textSpacing = p.getFloat("textSpacing", 4f),
 
         dividerEnabled = p.getBoolean("dividerEnabled", true),
@@ -270,9 +269,7 @@ class MainActivity : ComponentActivity() {
         }
         super.onDestroy()
     }
-}
-
-@Composable
+}@Composable
 fun AetherApp(
     hasAudioPermission: Boolean,
     audioPlayer: AudioPlayer,
@@ -292,13 +289,10 @@ fun AetherApp(
         mutableStateOf<List<AudioTrack>>(emptyList())
     }
 
-    // 确保监听器始终读取最新播放列表，避免捕获旧列表
     val latestPlaylist by rememberUpdatedState(currentPlaylist)
 
-    // 监听 ExoPlayer 的真实播放状态和歌曲切换
     DisposableEffect(audioPlayer) {
         val listener = object : Player.Listener {
-
             override fun onMediaItemTransition(
                 mediaItem: androidx.media3.common.MediaItem?,
                 reason: Int
@@ -317,8 +311,6 @@ fun AetherApp(
         }
 
         audioPlayer.addListener(listener)
-
-        // 同步进入页面时的实际状态
         isPlaying = audioPlayer.isPlaying()
 
         onDispose {
@@ -383,7 +375,7 @@ fun AetherApp(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        horizontal = 20.dp,
+                        horizontal = 10.dp,
                         vertical = 14.dp
                     )
             ) {
@@ -442,9 +434,7 @@ fun AetherApp(
                     }
                 }
 
-                Spacer(
-                    Modifier.height(headerSpacing.dp)
-                )
+                Spacer(Modifier.height(headerSpacing.dp))
 
                 Box(
                     Modifier.weight(1f)
@@ -581,9 +571,7 @@ fun LocalPage(
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(nestedScrollConnection),
-        contentPadding = PaddingValues(
-            bottom = 20.dp
-        )
+        contentPadding = PaddingValues(bottom = 20.dp)
     ) {
         item {
             Text(
@@ -614,22 +602,10 @@ fun LocalPage(
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text(
-                            "♫",
-                            fontSize = 48.sp,
-                            color = colors.accent
-                        )
-
-                        Text(
-                            "需要访问本地音乐",
-                            color = colors.text
-                        )
-
+                        Text("♫", fontSize = 48.sp, color = colors.accent)
+                        Text("需要访问本地音乐", color = colors.text)
                         Spacer(Modifier.height(16.dp))
-
-                        Button(
-                            onClick = onRequestPermission
-                        ) {
+                        Button(onClick = onRequestPermission) {
                             Text("授权访问音乐")
                         }
                     }
@@ -648,15 +624,9 @@ fun LocalPage(
                         fontSize = 13.sp
                     )
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Box {
-                            TextButton(
-                                onClick = {
-                                    sortExpanded = true
-                                }
-                            ) {
+                            TextButton(onClick = { sortExpanded = true }) {
                                 Text(
                                     when (selectedSort) {
                                         AudioSort.DATE_MODIFIED -> "修改时间"
@@ -672,9 +642,7 @@ fun LocalPage(
 
                             DropdownMenu(
                                 expanded = sortExpanded,
-                                onDismissRequest = {
-                                    sortExpanded = false
-                                }
+                                onDismissRequest = { sortExpanded = false }
                             ) {
                                 AudioSort.values().forEach { sort ->
                                     DropdownMenuItem(
@@ -699,11 +667,7 @@ fun LocalPage(
                             }
                         }
 
-                        TextButton(
-                            onClick = {
-                                ascending = !ascending
-                            }
-                        ) {
+                        TextButton(onClick = { ascending = !ascending }) {
                             Text(
                                 if (ascending) "正序 ↑" else "倒序 ↓",
                                 color = colors.accent
@@ -718,10 +682,7 @@ fun LocalPage(
             when {
                 isLoading -> {
                     item {
-                        Text(
-                            "正在扫描本地音乐…",
-                            color = colors.secondaryText
-                        )
+                        Text("正在扫描本地音乐…", color = colors.secondaryText)
                     }
                 }
 
@@ -743,17 +704,8 @@ fun LocalPage(
                                     .padding(24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Text(
-                                    "♫",
-                                    fontSize = 42.sp,
-                                    color = colors.accent
-                                )
-
-                                Text(
-                                    "暂未找到本地歌曲",
-                                    color = colors.text
-                                )
-
+                                Text("♫", fontSize = 42.sp, color = colors.accent)
+                                Text("暂未找到本地歌曲", color = colors.text)
                                 Text(
                                     "请检查手机中是否存有音乐文件",
                                     color = colors.secondaryText,
@@ -796,14 +748,10 @@ fun LocalPage(
                                 )
 
                                 Spacer(
-                                    Modifier.width(
-                                        settings.artworkSpacing.dp
-                                    )
+                                    Modifier.width(settings.artworkSpacing.dp)
                                 )
 
-                                Column(
-                                    modifier = Modifier.weight(1f)
-                                ) {
+                                Column(Modifier.weight(1f)) {
                                     Text(
                                         song.title,
                                         color = colors.text,
@@ -814,9 +762,7 @@ fun LocalPage(
                                     )
 
                                     Spacer(
-                                        Modifier.height(
-                                            settings.textSpacing.dp
-                                        )
+                                        Modifier.height(settings.textSpacing.dp)
                                     )
 
                                     Text(
@@ -868,17 +814,12 @@ fun LocalPage(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        "重新扫描音乐",
-                        color = colors.accent
-                    )
+                    Text("重新扫描音乐", color = colors.accent)
                 }
             }
         }
     }
-}
-
-@Composable
+}@Composable
 fun SongDivider(
     settings: ListSettings,
     colors: AetherColors
@@ -895,15 +836,8 @@ fun SongDivider(
 
         val pathEffect = when (settings.dividerStyle) {
             DividerStyle.SOLID -> null
-
-            DividerStyle.DASHED -> PathEffect.dashPathEffect(
-                floatArrayOf(16f, 9f)
-            )
-
-            DividerStyle.DOTTED -> PathEffect.dashPathEffect(
-                floatArrayOf(2f, 8f)
-            )
-
+            DividerStyle.DASHED -> PathEffect.dashPathEffect(floatArrayOf(16f, 9f))
+            DividerStyle.DOTTED -> PathEffect.dashPathEffect(floatArrayOf(2f, 8f))
             DividerStyle.FADE -> null
         }
 
@@ -952,11 +886,7 @@ fun SongArtwork(
                 val picture = retriever.embeddedPicture
 
                 if (picture != null) {
-                    BitmapFactory.decodeByteArray(
-                        picture,
-                        0,
-                        picture.size
-                    )
+                    BitmapFactory.decodeByteArray(picture, 0, picture.size)
                 } else {
                     null
                 }
@@ -1059,9 +989,7 @@ fun SettingsPage(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .clickable {
-                                onChange(
-                                    settings.copy(density = option)
-                                )
+                                onChange(settings.copy(density = option))
                             }
                             .padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -1170,17 +1098,12 @@ fun SettingsPage(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        "显示分隔线",
-                        color = colors.secondaryText
-                    )
+                    Text("显示分隔线", color = colors.secondaryText)
 
                     Switch(
                         checked = settings.dividerEnabled,
                         onCheckedChange = {
-                            onChange(
-                                settings.copy(dividerEnabled = it)
-                            )
+                            onChange(settings.copy(dividerEnabled = it))
                         }
                     )
                 }
@@ -1188,10 +1111,7 @@ fun SettingsPage(
                 if (settings.dividerEnabled) {
                     Spacer(Modifier.height(8.dp))
 
-                    Text(
-                        "分隔线样式",
-                        color = colors.secondaryText
-                    )
+                    Text("分隔线样式", color = colors.secondaryText)
 
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -1201,15 +1121,10 @@ fun SettingsPage(
                             FilterChip(
                                 selected = settings.dividerStyle == style,
                                 onClick = {
-                                    onChange(
-                                        settings.copy(dividerStyle = style)
-                                    )
+                                    onChange(settings.copy(dividerStyle = style))
                                 },
                                 label = {
-                                    Text(
-                                        style.label,
-                                        fontSize = 10.sp
-                                    )
+                                    Text(style.label, fontSize = 10.sp)
                                 }
                             )
                         }
@@ -1222,9 +1137,7 @@ fun SettingsPage(
                         4f,
                         "dp"
                     ) {
-                        onChange(
-                            settings.copy(dividerThickness = it)
-                        )
+                        onChange(settings.copy(dividerThickness = it))
                     }
 
                     SettingSlider(
@@ -1234,17 +1147,10 @@ fun SettingsPage(
                         1f,
                         "%"
                     ) {
-                        onChange(
-                            settings.copy(dividerAlpha = it)
-                        )
+                        onChange(settings.copy(dividerAlpha = it))
                     }
 
-                    Text(
-                        "预览",
-                        color = colors.secondaryText,
-                        fontSize = 12.sp
-                    )
-
+                    Text("预览", color = colors.secondaryText, fontSize = 12.sp)
                     SongDivider(settings, colors)
                 }
             }
@@ -1321,10 +1227,7 @@ fun SettingsPage(
 
                 Spacer(Modifier.height(12.dp))
 
-                Text(
-                    "自定义主强调色",
-                    color = colors.secondaryText
-                )
+                Text("自定义主强调色", color = colors.secondaryText)
 
                 var hexInput by remember(settings.customAccent) {
                     mutableStateOf(settings.customAccent)
@@ -1335,14 +1238,8 @@ fun SettingsPage(
                     onValueChange = {
                         hexInput = it
 
-                        if (
-                            it.matches(
-                                Regex("^#([0-9A-Fa-f]{6})$")
-                            )
-                        ) {
-                            onChange(
-                                settings.copy(customAccent = it)
-                            )
+                        if (it.matches(Regex("^#([0-9A-Fa-f]{6})$"))) {
+                            onChange(settings.copy(customAccent = it))
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -1435,11 +1332,7 @@ fun PlayerPage(
                 val picture = retriever.embeddedPicture
 
                 if (picture != null) {
-                    BitmapFactory.decodeByteArray(
-                        picture,
-                        0,
-                        picture.size
-                    )
+                    BitmapFactory.decodeByteArray(picture, 0, picture.size)
                 } else {
                     null
                 }
@@ -1460,10 +1353,7 @@ fun PlayerPage(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(
-                12000,
-                easing = LinearEasing
-            ),
+            animation = tween(12000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "recordRotation"
@@ -1534,9 +1424,7 @@ fun PlayerPage(
                                 Modifier
                                     .fillMaxWidth(0.72f)
                                     .aspectRatio(1f)
-                                    .rotate(
-                                        if (isPlaying) rotation else 0f
-                                    )
+                                    .rotate(if (isPlaying) rotation else 0f)
                                     .clip(CircleShape)
                                     .background(
                                         Brush.radialGradient(
