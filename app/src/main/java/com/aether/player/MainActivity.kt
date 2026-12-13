@@ -1,3 +1,4 @@
+
 package com.aether.player
 
 import android.Manifest
@@ -269,7 +270,9 @@ class MainActivity : ComponentActivity() {
         }
         super.onDestroy()
     }
-}@Composable
+}
+
+@Composable
 fun AetherApp(
     hasAudioPermission: Boolean,
     audioPlayer: AudioPlayer,
@@ -440,31 +443,62 @@ fun AetherApp(
                     Modifier.weight(1f)
                 ) {
                     when (page) {
-                        "本地" -> LocalPage(
-                            hasAudioPermission = hasAudioPermission,
-                            onRequestPermission = onRequestPermission,
-                            settings = settings,
-                            colors = colors,
-                            onScrollDelta = { delta ->
-                                headerCollapse = (
-                                    headerCollapse - delta / 180f
-                                ).coerceIn(0f, 1f)
-                            },
-                            onPlaySong = { songs, index ->
-                                if (index in songs.indices) {
-                                    currentPlaylist = songs
-                                    currentSong = songs[index]
+                        "本地" -> Box(
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            LocalPage(
+                                hasAudioPermission = hasAudioPermission,
+                                onRequestPermission = onRequestPermission,
+                                settings = settings,
+                                colors = colors,
+                                bottomInset = if (currentSong != null) {
+                                    104.dp
+                                } else {
+                                    20.dp
+                                },
+                                onScrollDelta = { delta ->
+                                    headerCollapse = (
+                                        headerCollapse - delta / 180f
+                                    ).coerceIn(0f, 1f)
+                                },
+                                onPlaySong = { songs, index ->
+                                    if (index in songs.indices) {
+                                        currentPlaylist = songs
+                                        currentSong = songs[index]
 
-                                    audioPlayer.playPlaylist(
-                                        songs.map { it.uri },
-                                        index
+                                        audioPlayer.playPlaylist(
+                                            songs.map { it.uri },
+                                            index
+                                        )
+
+                                        page = "播放"
+                                        headerCollapse = 0f
+                                    }
+                                }
+                            )
+
+                            if (currentSong != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .fillMaxWidth()
+                                        .padding(
+                                            horizontal = 4.dp,
+                                            vertical = 8.dp
+                                        )
+                                ) {
+                                    PlaybackCapsule(
+                                        song = currentSong,
+                                        isPlaying = isPlaying,
+                                        audioPlayer = audioPlayer,
+                                        onOpenPlayer = {
+                                            page = "播放"
+                                            headerCollapse = 0f
+                                        }
                                     )
-
-                                    page = "播放"
-                                    headerCollapse = 0f
                                 }
                             }
-                        )
+                        }
 
                         "播放" -> PlayerPage(
                             song = currentSong,
@@ -499,6 +533,7 @@ fun LocalPage(
     onRequestPermission: () -> Unit,
     settings: ListSettings,
     colors: AetherColors,
+    bottomInset: androidx.compose.ui.unit.Dp = 20.dp,
     onScrollDelta: (Float) -> Unit,
     onPlaySong: (List<AudioTrack>, Int) -> Unit
 ) {
@@ -571,7 +606,9 @@ fun LocalPage(
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(nestedScrollConnection),
-        contentPadding = PaddingValues(bottom = 20.dp)
+        contentPadding = PaddingValues(
+            bottom = bottomInset + 20.dp
+        )
     ) {
         item {
             Text(
@@ -819,7 +856,9 @@ fun LocalPage(
             }
         }
     }
-}@Composable
+}
+
+@Composable
 fun SongDivider(
     settings: ListSettings,
     colors: AetherColors
