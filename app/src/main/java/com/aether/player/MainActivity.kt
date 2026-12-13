@@ -190,12 +190,17 @@ fun AetherApp(
                         ) {
                             Text(
                                 text = it,
-                                color = if (page == it)
-                                    Accent else Color.LightGray,
+                                color = if (page == it) {
+                                    Accent
+                                } else {
+                                    Color.LightGray
+                                },
                                 fontSize = 14.sp,
-                                fontWeight = if (page == it)
+                                fontWeight = if (page == it) {
                                     FontWeight.Bold
-                                else FontWeight.Normal
+                                } else {
+                                    FontWeight.Normal
+                                }
                             )
                         }
                     }
@@ -213,9 +218,17 @@ fun LocalPage(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
 
-    var songs by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var songs by remember {
+        mutableStateOf<List<AudioTrack>>(emptyList())
+    }
+
+    var isLoading by remember {
+        mutableStateOf(false)
+    }
+
+    var errorMessage by remember {
+        mutableStateOf<String?>(null)
+    }
 
     var selectedSort by remember {
         mutableStateOf(AudioSort.DATE_MODIFIED)
@@ -350,7 +363,9 @@ fun LocalPage(
                     }
 
                     TextButton(
-                        onClick = { ascending = !ascending }
+                        onClick = {
+                            ascending = !ascending
+                        }
                     ) {
                         Text(
                             text = if (ascending) "正序 ↑" else "倒序 ↓",
@@ -387,6 +402,7 @@ fun LocalPage(
                         ) {
                             Text("♫", fontSize = 42.sp, color = Accent)
                             Text("暂未找到本地歌曲", color = Color.White)
+
                             Text(
                                 "请检查手机中是否存有音乐文件",
                                 color = Color.LightGray,
@@ -470,6 +486,7 @@ fun LocalPage(
                 onClick = {
                     scope.launch {
                         isLoading = true
+
                         try {
                             songs = LocalAudioRepository(context).getSongs(
                                 sort = selectedSort,
@@ -479,6 +496,7 @@ fun LocalPage(
                         } catch (e: Exception) {
                             errorMessage = e.message ?: "扫描失败"
                         }
+
                         isLoading = false
                     }
                 }
@@ -569,218 +587,6 @@ fun PlayerPage(
                         Text("下一首", color = Accent)
                     }
                 }
-            }
-        }
-    }
-}
-
-fun formatDuration(duration: Long): String {
-    val totalSeconds = duration / 1000
-    val minutes = totalSeconds / 60
-    val seconds = totalSeconds % 60
-
-    return "%d:%02d".format(minutes, seconds)
-}
-
-@Composable
-fun SimplePage(title: String, subtitle: String) {
-    Column {
-        Text(
-            text = title,
-            fontSize = 30.sp,
-            color = Color.White,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        GlassPanel {
-            Text(
-                text = subtitle,
-                modifier = Modifier.padding(24.dp),
-                color = Color.LightGray
-            )
-        }
-    }
-}
-
-@Composable
-fun GlassPanel(content: @Composable () -> Unit) {
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(
-                1.dp,
-                Color.White.copy(alpha = 0.12f),
-                RoundedCornerShape(24.dp)
-            ),
-        shape = RoundedCornerShape(24.dp),
-        color = Glass.copy(alpha = 0.65f)
-    ) {
-        content()
-    }
-}
-                          AudioSort.ALBUM -> "专辑"
-                                                AudioSort.DURATION -> "时长"
-                                            }
-                                        )
-                                    },
-                                    onClick = {
-                                        selectedSort = sort
-                                        sortMenuExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    TextButton(
-                        onClick = {
-                            ascending = !ascending
-                        }
-                    ) {
-                        Text(
-                            text = if (ascending) "正序 ↑" else "倒序 ↓",
-                            color = Accent
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            if (isLoading) {
-                Text(
-                    text = "正在扫描本地音乐…",
-                    color = Color.LightGray
-                )
-            } else if (errorMessage != null) {
-                Text(
-                    text = "读取失败：$errorMessage",
-                    color = Color(0xFFFF9999)
-                )
-            } else if (songs.isEmpty()) {
-                GlassPanel {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "♫",
-                            fontSize = 42.sp,
-                            color = Accent
-                        )
-
-                        Text(
-                            text = "暂未找到本地歌曲",
-                            color = Color.White
-                        )
-
-                        Text(
-                            text = "请检查手机中是否存有音乐文件",
-                            color = Color.LightGray,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-            } else {
-                GlassPanel {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 520.dp)
-                            .padding(horizontal = 12.dp),
-                        contentPadding = PaddingValues(vertical = 8.dp)
-                    ) {
-                        items(
-                            items = songs,
-                            key = { it.id }
-                        ) { song ->
-                            Column {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            selectedSong = song
-                                        }
-                                        .padding(vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "♫",
-                                        fontSize = 22.sp,
-                                        color = Accent,
-                                        modifier = Modifier.width(38.dp)
-                                    )
-
-                                    Column(
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text(
-                                            text = song.title,
-                                            color = Color.White,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            maxLines = 1
-                                        )
-
-                                        Text(
-                                            text = "${song.artist} · ${song.album}",
-                                            color = Color.LightGray,
-                                            fontSize = 11.sp,
-                                            maxLines = 1
-                                        )
-                                    }
-
-                                    Text(
-                                        text = formatDuration(song.duration),
-                                        color = Color.LightGray,
-                                        fontSize = 11.sp
-                                    )
-                                }
-
-                                HorizontalDivider(
-                                    color = Color.White.copy(alpha = 0.08f)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            selectedSong?.let { song ->
-                Spacer(Modifier.height(10.dp))
-
-                Text(
-                    text = "已选择：${song.title}（播放功能下一步接入）",
-                    color = Accent,
-                    fontSize = 12.sp,
-                    maxLines = 1
-                )
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            TextButton(
-                onClick = {
-                    scope.launch {
-                        isLoading = true
-                        try {
-                            songs = LocalAudioRepository(context).getSongs(
-                                sort = selectedSort,
-                                ascending = ascending
-                            )
-                            errorMessage = null
-                        } catch (e: Exception) {
-                            errorMessage = e.message ?: "扫描失败"
-                        }
-                        isLoading = false
-                    }
-                }
-            ) {
-                Text("重新扫描音乐", color = Accent)
             }
         }
     }
