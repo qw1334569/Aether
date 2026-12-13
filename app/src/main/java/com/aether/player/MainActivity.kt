@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.LinearEasing
@@ -50,6 +51,21 @@ import com.aether.player.playback.AudioPlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private val Background = Color(0xFF080B15)
+private val Glass = Color(0xFF202C43)
+private val Accent = Color(0xFFAAC4FF)
+private val SecondaryAccent = Color(0xFFBBA8FF)
+
+enum class SongDensity(
+    val label: String,
+    val artworkSize: Int,
+    val verticalPadding: Int
+) {
+    COMPACT("紧凑", 42, 8),
+    STANDARD("标准", 54, 12),
+    RELAXED("宽松", 66, 16)
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -111,20 +127,41 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val Background = Color(0xFF080B15)
-private val Glass = Color(0xFF202C43)
-private val Accent = Color(0xFFAAC4FF)
-private val SecondaryAccent = Color(0xFFBBA8FF)
-
 @Composable
 fun AetherApp(
     hasAudioPermission: Boolean,
     audioPlayer: AudioPlayer,
     onRequestPermission: () -> Unit
 ) {
+    val context = LocalContext.current
+
+    val preferences = remember {
+        context.getSharedPreferences(
+            "aether_settings",
+            android.content.Context.MODE_PRIVATE
+        )
+    }
+
     var page by remember { mutableStateOf("本地") }
     var currentSong by remember { mutableStateOf<AudioTrack?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
+
+    var songDensity by remember {
+        mutableStateOf(
+            runCatching {
+                SongDensity.valueOf(
+                    preferences.getString(
+                        "song_density",
+                        "STANDARD"
+                    ) ?: "STANDARD"
+                )
+            }.getOrDefault(SongDensity.STANDARD)
+        )
+    }
+
+    BackHandler(enabled = page != "本地") {
+        page = "本地"
+    }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -149,28 +186,79 @@ fun AetherApp(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 20.dp, vertical = 18.dp)
+                    .padding(
+                        horizontal = 20.dp,
+                        vertical = 14.dp
+                    )
             ) {
-                Text(
-                    text = "AETHER",
-                    fontSize = 13.sp,
-                    letterSpacing = 5.sp,
-                    color = Accent,
-                    fontWeight = FontWeight.Bold
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (page == "本地") {
+                        Text(
+                            "AETHER",
+                            fontSize = 15.sp,
+                            letterSpacing = 5.sp,
+                            color = Accent,
+                            fontWeight = FontWeight.Bold
+                        )
 
-                Spacer(Modifier.height(18.dp))
+                        TextButton(
+                            onClick = {
+                                page = "设置"
+                            }
+                        ) {
+                            Text(
+                                "⚙ 设置",
+                                color = Accent,
+                                fontSize = 14.sp
+                            )
+                        }
+                    } else {
+                        TextButton(
+                            onClick = {
+                                page = "本地"
+                            }
+                        ) {
+                            Text(
+                                "‹ 返回",
+                                color = Accent
+                            )
+                        }
 
-                Box(modifier = Modifier.weight(1f)) {
+                        Text(
+                            when (page) {
+                                "播放" -> "正在播放"
+                                else -> "设置"
+                            },
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold
+                        )
+
+                        Spacer(Modifier.width(56.dp))
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                Box(
+                    modifier = Modifier.weight(1f)
+                ) {
                     when (page) {
                         "本地" -> LocalPage(
                             hasAudioPermission = hasAudioPermission,
                             onRequestPermission = onRequestPermission,
+                            density = songDensity,
                             onPlaySong = { songs, index ->
                                 audioPlayer.playPlaylist(
                                     uris = songs.map { it.uri },
                                     startIndex = index
                                 )
+
                                 currentSong = songs[index]
                                 isPlaying = true
                                 page = "播放"
@@ -194,53 +282,18 @@ fun AetherApp(
                             }
                         )
 
-                        else -> SimplePage(
-                            "设置",
-                            "自定义你的 Aether。"
-                        )
-                    }
-                }
-
-                GlassPanel {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        listOf("本地", "播放", "设置").forEach {
-                            Column(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .clickable { page = it }
-                                    .padding(horizontal = 22.dp, vertical = 12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = it,
-                                    color = if (page == it) Accent else Color.LightGray,
-                                    fontSize = 14.sp,
-                                    fontWeight = if (page == it) {
-                                        FontWeight.Bold
-                                    } else {
-                                        FontWeight.Normal
-                                    }
-                                )
-
-                                Spacer(Modifier.height(4.dp))
-
-                                Box(
-                                    modifier = Modifier
-                                        .width(if (page == it) 18.dp else 4.dp)
-                                        .height(3.dp)
-                                        .clip(CircleShape)
-                                        .background(
-                                            if (page == it) Accent
-                                            else Color.Transparent
-                                        )
-                                )
+                        "设置" -> SettingsPage(
+                            density = songDensity,
+                            onDensityChange = { newDensity ->
+                                songDensity = newDensity
+                                preferences.edit()
+                                    .putString(
+                                        "song_density",
+                                        newDensity.name
+                                    )
+                                    .apply()
                             }
-                        }
+                        )
                     }
                 }
             }
@@ -252,9 +305,11 @@ fun AetherApp(
 fun LocalPage(
     hasAudioPermission: Boolean,
     onRequestPermission: () -> Unit,
+    density: SongDensity,
     onPlaySong: (List<AudioTrack>, Int) -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var songs by remember {
         mutableStateOf<List<AudioTrack>>(emptyList())
@@ -280,9 +335,11 @@ fun LocalPage(
         mutableStateOf(false)
     }
 
-    val scope = rememberCoroutineScope()
-
-    LaunchedEffect(hasAudioPermission, selectedSort, ascending) {
+    LaunchedEffect(
+        hasAudioPermission,
+        selectedSort,
+        ascending
+    ) {
         if (hasAudioPermission) {
             isLoading = true
             errorMessage = null
@@ -302,7 +359,9 @@ fun LocalPage(
         }
     }
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(
+        modifier = Modifier.fillMaxSize()
+    ) {
         Text(
             "你的音乐",
             fontSize = 30.sp,
@@ -329,8 +388,16 @@ fun LocalPage(
                         .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("♫", fontSize = 48.sp, color = Accent)
-                    Text("需要访问本地音乐", color = Color.White)
+                    Text(
+                        "♫",
+                        fontSize = 48.sp,
+                        color = Accent
+                    )
+
+                    Text(
+                        "需要访问本地音乐",
+                        color = Color.White
+                    )
 
                     Spacer(Modifier.height(16.dp))
 
@@ -351,10 +418,14 @@ fun LocalPage(
                     fontSize = 13.sp
                 )
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Box {
                         TextButton(
-                            onClick = { sortMenuExpanded = true }
+                            onClick = {
+                                sortMenuExpanded = true
+                            }
                         ) {
                             Text(
                                 when (selectedSort) {
@@ -399,7 +470,9 @@ fun LocalPage(
                     }
 
                     TextButton(
-                        onClick = { ascending = !ascending }
+                        onClick = {
+                            ascending = !ascending
+                        }
                     ) {
                         Text(
                             if (ascending) "正序 ↑" else "倒序 ↓",
@@ -434,8 +507,17 @@ fun LocalPage(
                                 .padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("♫", fontSize = 42.sp, color = Accent)
-                            Text("暂未找到本地歌曲", color = Color.White)
+                            Text(
+                                "♫",
+                                fontSize = 42.sp,
+                                color = Accent
+                            )
+
+                            Text(
+                                "暂未找到本地歌曲",
+                                color = Color.White
+                            )
+
                             Text(
                                 "请检查手机中是否存有音乐文件",
                                 color = Color.LightGray,
@@ -467,29 +549,15 @@ fun LocalPage(
                                             .clickable {
                                                 onPlaySong(songs, index)
                                             }
-                                            .padding(vertical = 12.dp),
+                                            .padding(
+                                                vertical = density.verticalPadding.dp
+                                            ),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(
-                                                    Brush.linearGradient(
-                                                        listOf(
-                                                            Accent.copy(alpha = 0.35f),
-                                                            SecondaryAccent.copy(alpha = 0.25f)
-                                                        )
-                                                    )
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                "♫",
-                                                color = Accent,
-                                                fontSize = 20.sp
-                                            )
-                                        }
+                                        SongArtwork(
+                                            song = song,
+                                            size = density.artworkSize.dp
+                                        )
 
                                         Spacer(Modifier.width(12.dp))
 
@@ -505,6 +573,8 @@ fun LocalPage(
                                                 overflow = TextOverflow.Ellipsis
                                             )
 
+                                            Spacer(Modifier.height(4.dp))
+
                                             Text(
                                                 "${song.artist} · ${song.album}",
                                                 color = Color.LightGray,
@@ -513,6 +583,8 @@ fun LocalPage(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
+
+                                        Spacer(Modifier.width(8.dp))
 
                                         Text(
                                             formatDuration(song.duration),
@@ -552,7 +624,219 @@ fun LocalPage(
                     }
                 }
             ) {
-                Text("重新扫描音乐", color = Accent)
+                Text(
+                    "重新扫描音乐",
+                    color = Accent
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SongArtwork(
+    song: AudioTrack,
+    size: androidx.compose.ui.unit.Dp
+) {
+    val context = LocalContext.current
+
+    val artwork by produceState<Bitmap?>(
+        initialValue = null,
+        key1 = song.uri
+    ) {
+        value = withContext(Dispatchers.IO) {
+            val retriever = MediaMetadataRetriever()
+
+            try {
+                retriever.setDataSource(context, song.uri)
+
+                val picture = retriever.embeddedPicture
+
+                if (picture != null) {
+                    BitmapFactory.decodeByteArray(
+                        picture,
+                        0,
+                        picture.size
+                    )
+                } else {
+                    null
+                }
+            } catch (e: Exception) {
+                null
+            } finally {
+                try {
+                    retriever.release()
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    Crossfade(
+        targetState = artwork,
+        animationSpec = tween(350),
+        label = "songArtwork"
+    ) { bitmap ->
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "专辑封面",
+                modifier = Modifier
+                    .size(size)
+                    .clip(RoundedCornerShape(12.dp)),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(
+                                Accent.copy(alpha = 0.35f),
+                                SecondaryAccent.copy(alpha = 0.25f)
+                            )
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "♫",
+                    color = Accent,
+                    fontSize = 22.sp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsPage(
+    density: SongDensity,
+    onDensityChange: (SongDensity) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(
+            "个性化设置",
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.White
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            "根据你的喜好调整 Aether",
+            color = Color.LightGray,
+            fontSize = 13.sp
+        )
+
+        Spacer(Modifier.height(24.dp))
+
+        GlassPanel {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            ) {
+                Text(
+                    "歌曲列表",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    "调整歌曲封面大小和列表间距",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
+
+                Spacer(Modifier.height(18.dp))
+
+                SongDensity.values().forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                onDensityChange(option)
+                            }
+                            .padding(
+                                horizontal = 12.dp,
+                                vertical = 14.dp
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                option.label,
+                                color = Color.White,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+
+                            Text(
+                                when (option) {
+                                    SongDensity.COMPACT -> "更紧凑，显示更多歌曲"
+                                    SongDensity.STANDARD -> "平衡封面与显示空间"
+                                    SongDensity.RELAXED -> "更大的封面和行间距"
+                                },
+                                color = Color.LightGray,
+                                fontSize = 11.sp
+                            )
+                        }
+
+                        RadioButton(
+                            selected = density == option,
+                            onClick = {
+                                onDensityChange(option)
+                            },
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = Accent,
+                                unselectedColor = Color.LightGray
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        GlassPanel {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp)
+            ) {
+                Text(
+                    "关于 Aether",
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                Text(
+                    "本地音乐播放器",
+                    color = Color.LightGray,
+                    fontSize = 13.sp
+                )
+
+                Text(
+                    "Version 1.0.0",
+                    color = Color.LightGray,
+                    fontSize = 12.sp
+                )
             }
         }
     }
@@ -568,7 +852,6 @@ fun PlayerPage(
 ) {
     val context = LocalContext.current
 
-    // 异步读取歌曲文件中的真实内嵌封面
     val albumArt by produceState<Bitmap?>(
         initialValue = null,
         key1 = song?.uri
@@ -743,7 +1026,9 @@ fun PlayerPage(
                                         modifier = Modifier
                                             .size(12.dp)
                                             .clip(CircleShape)
-                                            .background(Color(0xFF19243A))
+                                            .background(
+                                                Color(0xFF19243A)
+                                            )
                                     )
                                 }
                             }
@@ -847,31 +1132,6 @@ fun formatDuration(duration: Long): String {
     val seconds = totalSeconds % 60
 
     return "%d:%02d".format(minutes, seconds)
-}
-
-@Composable
-fun SimplePage(
-    title: String,
-    subtitle: String
-) {
-    Column {
-        Text(
-            text = title,
-            fontSize = 30.sp,
-            color = Color.White,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        GlassPanel {
-            Text(
-                text = subtitle,
-                modifier = Modifier.padding(24.dp),
-                color = Color.LightGray
-            )
-        }
-    }
 }
 
 @Composable
