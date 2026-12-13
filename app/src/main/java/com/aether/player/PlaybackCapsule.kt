@@ -1,0 +1,269 @@
+
+package com.aether.player
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.aether.player.data.AudioTrack
+import com.aether.player.playback.AudioPlayer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+
+private val CapsuleText = Color.White
+private val CapsuleMuted = Color.White.copy(alpha = 0.58f)
+
+@Composable
+fun PlaybackCapsule(
+    song: AudioTrack?,
+    isPlaying: Boolean,
+    audioPlayer: AudioPlayer,
+    onOpenPlayer: () -> Unit
+) {
+    val context = LocalContext.current
+
+    var position by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(song?.uri, isPlaying) {
+        while (true) {
+            position = audioPlayer.getCurrentPosition().coerceAtLeast(0L)
+            duration = audioPlayer.getDuration().coerceAtLeast(0L)
+            delay(350)
+        }
+    }
+
+    val progress = if (duration > 0L) {
+        (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        label = "capsuleProgress"
+    )
+
+    val artwork by produceState<Bitmap?>(
+        initialValue = null,
+        key1 = song?.uri
+    ) {
+        value = null
+        val uri = song?.uri ?: return@produceState
+
+        value = withContext(Dispatchers.IO) {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, uri)
+                val bytes = retriever.embeddedPicture
+                if (bytes != null) {
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                } else null
+            } catch (_: Exception) {
+                null
+            } finally {
+                try {
+                    retriever.release()
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(
+                1.dp,
+                Color.White.copy(alpha = 0.20f),
+                RoundedCornerShape(25.dp)
+            )
+            .clickable(onClick = onOpenPlayer),
+        shape = RoundedCornerShape(25.dp),
+        color = Color(0xFF26334D).copy(alpha = 0.82f),
+        shadowElevation = 14.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(
+                start = 12.dp,
+                end = 12.dp,
+                top = 10.dp,
+                bottom = 9.dp
+            )
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Crossfade(
+                    targetState = artwork,
+                    label = "capsuleArtwork"
+                ) { image ->
+                    if (image != null) {
+                        Image(
+                            bitmap = image.asImageBitmap(),
+                            contentDescription = "专辑封面",
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(13.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(
+                                            Color(0xFF819BCB),
+                                            Color(0xFF6E5C9C),
+                                            Color(0xFF293957)
+                                        )
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "♫",
+                                color = Color.White,
+                                fontSize = 25.sp
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.width(12.dp))
+
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        song?.title ?: "尚未播放",
+                        color = CapsuleText,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(Modifier.height(4.dp))
+
+                    Text(
+                        song?.artist ?: "选择一首音乐开始播放",
+                        color = CapsuleMuted,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                IconButton(
+                    onClick = {
+                        audioPlayer.previous()
+                    }
+                ) {
+                    Text(
+                        "Ⅱ",
+                        color = CapsuleText,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                IconButton(
+                    onClick = {
+                        audioPlayer.togglePlayPause()
+                    }
+                ) {
+                    Text(
+                        if (isPlaying) "Ⅱ" else "▶",
+                        color = Color(0xFFDCE7FF),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                IconButton(
+                    onClick = {
+                        audioPlayer.next()
+                    }
+                ) {
+                    Text(
+                        "»",
+                        color = CapsuleText,
+                        fontSize = 23.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(9.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    formatDuration(position),
+                    color = CapsuleMuted,
+                    fontSize = 9.sp
+                )
+
+                Spacer(Modifier.width(8.dp))
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.16f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(animatedProgress)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(
+                                        Color(0xFF9DBDFF),
+                                        Color(0xFFD4C5FF)
+                                    )
+                                )
+                            )
+                    )
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                Text(
+                    formatDuration(duration),
+                    color = CapsuleMuted,
+                    fontSize = 9.sp
+                )
+            }
+        }
+    }
+}
