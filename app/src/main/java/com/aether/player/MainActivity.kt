@@ -8,20 +8,31 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -91,9 +102,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val Background = Color(0xFF090D18)
-private val Glass = Color(0xFF1B263A)
-private val Accent = Color(0xFF9BB8FF)
+private val Background = Color(0xFF080B15)
+private val Glass = Color(0xFF202C43)
+private val Accent = Color(0xFFAAC4FF)
+private val SecondaryAccent = Color(0xFFBBA8FF)
 
 @Composable
 fun AetherApp(
@@ -112,96 +124,110 @@ fun AetherApp(
             primary = Accent
         )
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        listOf(
-                            Color(0xFF202D48),
-                            Background,
-                            Color(0xFF090D18)
+                        colors = listOf(
+                            Color(0xFF27375C),
+                            Color(0xFF111A30),
+                            Background
                         )
                     )
                 )
-                .padding(20.dp)
         ) {
-            Text(
-                text = "AETHER",
-                fontSize = 13.sp,
-                letterSpacing = 5.sp,
-                color = Accent,
-                fontWeight = FontWeight.Bold
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
+            ) {
+                Text(
+                    text = "AETHER",
+                    fontSize = 13.sp,
+                    letterSpacing = 5.sp,
+                    color = Accent,
+                    fontWeight = FontWeight.Bold
+                )
 
-            Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(18.dp))
 
-            when (page) {
-                "本地" -> LocalPage(
-                    hasAudioPermission = hasAudioPermission,
-                    onRequestPermission = onRequestPermission,
-                    onPlaySong = { songs, index ->
-                        audioPlayer.playPlaylist(
-                            uris = songs.map { it.uri },
-                            startIndex = index
+                Box(modifier = Modifier.weight(1f)) {
+                    when (page) {
+                        "本地" -> LocalPage(
+                            hasAudioPermission = hasAudioPermission,
+                            onRequestPermission = onRequestPermission,
+                            onPlaySong = { songs, index ->
+                                audioPlayer.playPlaylist(
+                                    uris = songs.map { it.uri },
+                                    startIndex = index
+                                )
+                                currentSong = songs[index]
+                                isPlaying = true
+                                page = "播放"
+                            }
                         )
-                        currentSong = songs[index]
-                        isPlaying = true
-                        page = "播放"
+
+                        "播放" -> PlayerPage(
+                            song = currentSong,
+                            isPlaying = isPlaying,
+                            onToggle = {
+                                audioPlayer.togglePlayPause()
+                                isPlaying = audioPlayer.isPlaying()
+                            },
+                            onNext = {
+                                audioPlayer.next()
+                                isPlaying = audioPlayer.isPlaying()
+                            },
+                            onPrevious = {
+                                audioPlayer.previous()
+                                isPlaying = audioPlayer.isPlaying()
+                            }
+                        )
+
+                        else -> SimplePage(
+                            "设置",
+                            "自定义你的 Aether。"
+                        )
                     }
-                )
+                }
 
-                "播放" -> PlayerPage(
-                    song = currentSong,
-                    isPlaying = isPlaying,
-                    onToggle = {
-                        audioPlayer.togglePlayPause()
-                        isPlaying = audioPlayer.isPlaying()
-                    },
-                    onNext = {
-                        audioPlayer.next()
-                        isPlaying = audioPlayer.isPlaying()
-                    },
-                    onPrevious = {
-                        audioPlayer.previous()
-                        isPlaying = audioPlayer.isPlaying()
-                    }
-                )
+                GlassPanel {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        listOf("本地", "播放", "设置").forEach {
+                            Column(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { page = it }
+                                    .padding(horizontal = 22.dp, vertical = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = it,
+                                    color = if (page == it) Accent else Color.LightGray,
+                                    fontSize = 14.sp,
+                                    fontWeight = if (page == it) FontWeight.Bold
+                                    else FontWeight.Normal
+                                )
 
-                else -> SimplePage(
-                    "设置",
-                    "自定义你的 Aether。"
-                )
-            }
+                                Spacer(Modifier.height(4.dp))
 
-            Spacer(Modifier.weight(1f))
-
-            GlassPanel {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    listOf("本地", "播放", "设置").forEach {
-                        Column(
-                            modifier = Modifier
-                                .clickable { page = it }
-                                .padding(12.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = it,
-                                color = if (page == it) {
-                                    Accent
-                                } else {
-                                    Color.LightGray
-                                },
-                                fontSize = 14.sp,
-                                fontWeight = if (page == it) {
-                                    FontWeight.Bold
-                                } else {
-                                    FontWeight.Normal
-                                }
-                            )
+                                Box(
+                                    modifier = Modifier
+                                        .width(if (page == it) 18.dp else 4.dp)
+                                        .height(3.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (page == it) Accent
+                                            else Color.Transparent
+                                        )
+                                )
+                            }
                         }
                     }
                 }
@@ -218,29 +244,12 @@ fun LocalPage(
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
 
-    var songs by remember {
-        mutableStateOf<List<AudioTrack>>(emptyList())
-    }
-
-    var isLoading by remember {
-        mutableStateOf(false)
-    }
-
-    var errorMessage by remember {
-        mutableStateOf<String?>(null)
-    }
-
-    var selectedSort by remember {
-        mutableStateOf(AudioSort.DATE_MODIFIED)
-    }
-
-    var ascending by remember {
-        mutableStateOf(false)
-    }
-
-    var sortMenuExpanded by remember {
-        mutableStateOf(false)
-    }
+    var songs by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var selectedSort by remember { mutableStateOf(AudioSort.DATE_MODIFIED) }
+    var ascending by remember { mutableStateOf(false) }
+    var sortMenuExpanded by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
 
@@ -264,20 +273,18 @@ fun LocalPage(
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = "你的音乐",
+            "你的音乐",
             fontSize = 30.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White
         )
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
 
         Text(
-            text = "LOCAL MUSIC LIBRARY",
+            "LOCAL MUSIC LIBRARY",
             fontSize = 10.sp,
             letterSpacing = 2.sp,
             color = Color.LightGray
@@ -288,9 +295,7 @@ fun LocalPage(
         if (!hasAudioPermission) {
             GlassPanel {
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp),
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("♫", fontSize = 48.sp, color = Accent)
@@ -306,22 +311,16 @@ fun LocalPage(
         } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "${songs.size} 首歌曲",
-                    color = Color.LightGray,
-                    fontSize = 13.sp
-                )
+                Text("${songs.size} 首歌曲", color = Color.LightGray, fontSize = 13.sp)
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box {
-                        TextButton(
-                            onClick = { sortMenuExpanded = true }
-                        ) {
+                        TextButton(onClick = { sortMenuExpanded = true }) {
                             Text(
-                                text = when (selectedSort) {
+                                when (selectedSort) {
                                     AudioSort.DATE_MODIFIED -> "修改时间"
                                     AudioSort.DATE_ADDED -> "添加时间"
                                     AudioSort.TITLE -> "歌曲名称"
@@ -335,9 +334,7 @@ fun LocalPage(
 
                         DropdownMenu(
                             expanded = sortMenuExpanded,
-                            onDismissRequest = {
-                                sortMenuExpanded = false
-                            }
+                            onDismissRequest = { sortMenuExpanded = false }
                         ) {
                             AudioSort.values().forEach { sort ->
                                 DropdownMenuItem(
@@ -362,15 +359,8 @@ fun LocalPage(
                         }
                     }
 
-                    TextButton(
-                        onClick = {
-                            ascending = !ascending
-                        }
-                    ) {
-                        Text(
-                            text = if (ascending) "正序 ↑" else "倒序 ↓",
-                            color = Accent
-                        )
+                    TextButton(onClick = { ascending = !ascending }) {
+                        Text(if (ascending) "正序 ↑" else "倒序 ↓", color = Accent)
                     }
                 }
             }
@@ -378,102 +368,90 @@ fun LocalPage(
             Spacer(Modifier.height(8.dp))
 
             when {
-                isLoading -> {
-                    Text(
-                        "正在扫描本地音乐…",
-                        color = Color.LightGray
-                    )
-                }
+                isLoading -> Text("正在扫描本地音乐…", color = Color.LightGray)
 
-                errorMessage != null -> {
-                    Text(
-                        "读取失败：$errorMessage",
-                        color = Color(0xFFFF9999)
-                    )
-                }
+                errorMessage != null -> Text(
+                    "读取失败：$errorMessage",
+                    color = Color(0xFFFF9999)
+                )
 
-                songs.isEmpty() -> {
-                    GlassPanel {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text("♫", fontSize = 42.sp, color = Accent)
-                            Text("暂未找到本地歌曲", color = Color.White)
-
-                            Text(
-                                "请检查手机中是否存有音乐文件",
-                                color = Color.LightGray,
-                                fontSize = 12.sp
-                            )
-                        }
+                songs.isEmpty() -> GlassPanel {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("♫", fontSize = 42.sp, color = Accent)
+                        Text("暂未找到本地歌曲", color = Color.White)
+                        Text(
+                            "请检查手机中是否存有音乐文件",
+                            color = Color.LightGray,
+                            fontSize = 12.sp
+                        )
                     }
                 }
 
-                else -> {
-                    GlassPanel {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 520.dp)
-                                .padding(horizontal = 12.dp),
-                            contentPadding = PaddingValues(vertical = 8.dp)
-                        ) {
-                            items(
-                                items = songs,
-                                key = { it.id }
-                            ) { song ->
-                                val index = songs.indexOf(song)
+                else -> GlassPanel {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 520.dp)
+                            .padding(horizontal = 12.dp),
+                        contentPadding = PaddingValues(vertical = 8.dp)
+                    ) {
+                        items(items = songs, key = { it.id }) { song ->
+                            val index = songs.indexOf(song)
 
-                                Column {
-                                    Row(
+                            Column {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onPlaySong(songs, index) }
+                                        .padding(vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
                                         modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                onPlaySong(songs, index)
-                                            }
-                                            .padding(vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(
+                                                Brush.linearGradient(
+                                                    listOf(Accent.copy(alpha = 0.35f), SecondaryAccent.copy(alpha = 0.25f))
+                                                )
+                                            ),
+                                        contentAlignment = Alignment.Center
                                     ) {
+                                        Text("♫", color = Accent, fontSize = 20.sp)
+                                    }
+
+                                    Spacer(Modifier.width(12.dp))
+
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            "♫",
-                                            fontSize = 22.sp,
-                                            color = Accent,
-                                            modifier = Modifier.width(38.dp)
+                                            song.title,
+                                            color = Color.White,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
 
-                                        Column(
-                                            modifier = Modifier.weight(1f)
-                                        ) {
-                                            Text(
-                                                song.title,
-                                                color = Color.White,
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.Medium,
-                                                maxLines = 1
-                                            )
-
-                                            Text(
-                                                "${song.artist} · ${song.album}",
-                                                color = Color.LightGray,
-                                                fontSize = 11.sp,
-                                                maxLines = 1
-                                            )
-                                        }
-
                                         Text(
-                                            formatDuration(song.duration),
+                                            "${song.artist} · ${song.album}",
                                             color = Color.LightGray,
-                                            fontSize = 11.sp
+                                            fontSize = 11.sp,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
 
-                                    HorizontalDivider(
-                                        color = Color.White.copy(alpha = 0.08f)
+                                    Text(
+                                        formatDuration(song.duration),
+                                        color = Color.LightGray,
+                                        fontSize = 11.sp
                                     )
                                 }
+
+                                HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
                             }
                         }
                     }
@@ -486,7 +464,6 @@ fun LocalPage(
                 onClick = {
                     scope.launch {
                         isLoading = true
-
                         try {
                             songs = LocalAudioRepository(context).getSongs(
                                 sort = selectedSort,
@@ -496,7 +473,6 @@ fun LocalPage(
                         } catch (e: Exception) {
                             errorMessage = e.message ?: "扫描失败"
                         }
-
                         isLoading = false
                     }
                 }
@@ -515,40 +491,147 @@ fun PlayerPage(
     onNext: () -> Unit,
     onPrevious: () -> Unit
 ) {
+    val infiniteTransition = rememberInfiniteTransition(label = "record")
+    val rotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(12000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "recordRotation"
+    )
+
+    val playScale by animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0.94f,
+        animationSpec = tween(300),
+        label = "playScale"
+    )
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             "正在播放",
-            fontSize = 30.sp,
+            fontSize = 28.sp,
             color = Color.White,
             fontWeight = FontWeight.Bold
         )
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            "NOW PLAYING",
+            fontSize = 10.sp,
+            letterSpacing = 3.sp,
+            color = Accent
+        )
+
+        Spacer(Modifier.height(28.dp))
 
         GlassPanel {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(28.dp),
+                    .padding(22.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    "♫",
-                    fontSize = 88.sp,
-                    color = Accent
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(1f)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color(0xFF506A9D),
+                                    Color(0xFF242E50),
+                                    Color(0xFF8068A8)
+                                )
+                            ),
+                            RoundedCornerShape(24.dp)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.72f)
+                            .aspectRatio(1f)
+                            .rotate(if (isPlaying) rotation else 0f)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.radialGradient(
+                                    listOf(
+                                        Color(0xFF39445F),
+                                        Color(0xFF111827),
+                                        Color(0xFF05070D)
+                                    )
+                                )
+                            )
+                            .border(
+                                1.dp,
+                                Color.White.copy(alpha = 0.18f),
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            repeat(5) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.75f)
+                                        .height(1.dp)
+                                        .background(Color.White.copy(alpha = 0.12f))
+                                )
+                                Spacer(Modifier.height(14.dp))
+                            }
+                        }
 
-                Spacer(Modifier.height(24.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(58.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Accent, SecondaryAccent)
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF19243A))
+                            )
+                        }
+                    }
+
+                    Text(
+                        "AETHER",
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 18.dp),
+                        color = Color.White.copy(alpha = 0.75f),
+                        letterSpacing = 4.sp,
+                        fontSize = 10.sp
+                    )
+                }
+
+                Spacer(Modifier.height(28.dp))
 
                 Text(
                     song?.title ?: "尚未选择歌曲",
                     color = Color.White,
-                    fontSize = 21.sp,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
                 Spacer(Modifier.height(8.dp))
@@ -557,10 +640,11 @@ fun PlayerPage(
                     song?.artist ?: "选择一首本地音乐开始播放",
                     color = Color.LightGray,
                     fontSize = 14.sp,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
-                Spacer(Modifier.height(32.dp))
+                Spacer(Modifier.height(28.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -568,25 +652,41 @@ fun PlayerPage(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     TextButton(onClick = onPrevious) {
-                        Text("上一首", color = Accent)
+                        Text("上一首", color = Color.White, fontSize = 13.sp)
                     }
 
                     Button(
                         onClick = onToggle,
+                        modifier = Modifier
+                            .height(58.dp)
+                            .width(112.dp),
+                        shape = RoundedCornerShape(22.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Accent,
                             contentColor = Background
                         )
                     ) {
                         Text(
-                            if (isPlaying) "暂停" else "播放"
+                            if (isPlaying) "暂停" else "播放",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
 
                     TextButton(onClick = onNext) {
-                        Text("下一首", color = Accent)
+                        Text("下一首", color = Color.White, fontSize = 13.sp)
                     }
                 }
+
+                Spacer(Modifier.height(12.dp))
+
+                Text(
+                    if (isPlaying) "正在播放 · AETHER AUDIO"
+                    else "已暂停",
+                    color = Accent.copy(alpha = 0.8f),
+                    fontSize = 11.sp,
+                    letterSpacing = 1.sp
+                )
             }
         }
     }
@@ -596,7 +696,6 @@ fun formatDuration(duration: Long): String {
     val totalSeconds = duration / 1000
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
-
     return "%d:%02d".format(minutes, seconds)
 }
 
@@ -629,11 +728,12 @@ fun GlassPanel(content: @Composable () -> Unit) {
             .fillMaxWidth()
             .border(
                 1.dp,
-                Color.White.copy(alpha = 0.12f),
-                RoundedCornerShape(24.dp)
+                Color.White.copy(alpha = 0.14f),
+                RoundedCornerShape(26.dp)
             ),
-        shape = RoundedCornerShape(24.dp),
-        color = Glass.copy(alpha = 0.65f)
+        shape = RoundedCornerShape(26.dp),
+        color = Glass.copy(alpha = 0.65f),
+        shadowElevation = 8.dp
     ) {
         content()
     }
