@@ -20,6 +20,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -34,11 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -442,84 +440,97 @@ fun AetherApp(
                 Box(
                     Modifier.weight(1f)
                 ) {
-                    when (page) {
-                        "本地" -> Box(
-                            modifier = Modifier.fillMaxSize()
-                        ) {
-                            LocalPage(
-                                hasAudioPermission = hasAudioPermission,
-                                onRequestPermission = onRequestPermission,
-                                settings = settings,
-                                colors = colors,
-                                bottomInset = if (currentSong != null) {
-                                    104.dp
-                                } else {
-                                    20.dp
-                                },
-                                onScrollDelta = { delta ->
-                                    headerCollapse = (
-                                        headerCollapse - delta / 180f
-                                    ).coerceIn(0f, 1f)
-                                },
-                                onPlaySong = { songs, index ->
-                                    if (index in songs.indices) {
-                                        currentPlaylist = songs
-                                        currentSong = songs[index]
+                    Crossfade(
+                        targetState = page,
+                        animationSpec = tween(
+                            durationMillis = 360,
+                            easing = FastOutSlowInEasing
+                        ),
+                        label = "aetherPageTransition"
+                    ) { targetPage ->
+                        when (targetPage) {
+                            "本地" -> Box(
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                LocalPage(
+                                    hasAudioPermission = hasAudioPermission,
+                                    onRequestPermission = onRequestPermission,
+                                    settings = settings,
+                                    colors = colors,
+                                    bottomInset = if (currentSong != null) {
+                                        104.dp
+                                    } else {
+                                        20.dp
+                                    },
+                                    onScrollDelta = { delta ->
+                                        headerCollapse = (
+                                            headerCollapse - delta / 180f
+                                        ).coerceIn(0f, 1f)
+                                    },
+                                    onPlaySong = { songs, index ->
+                                        if (index in songs.indices) {
+                                            currentPlaylist = songs
+                                            currentSong = songs[index]
 
-                                        audioPlayer.playPlaylist(
-                                            songs.map { it.uri },
-                                            index
-                                        )
+                                            audioPlayer.playPlaylist(
+                                                songs.map { it.uri },
+                                                index
+                                            )
 
-                                        page = "播放"
-                                        headerCollapse = 0f
-                                    }
-                                }
-                            )
-
-                            if (currentSong != null) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .fillMaxWidth()
-                                        .padding(
-                                            horizontal = 4.dp,
-                                            vertical = 8.dp
-                                        )
-                                ) {
-                                    PlaybackCapsule(
-                                        song = currentSong,
-                                        isPlaying = isPlaying,
-                                        audioPlayer = audioPlayer,
-                                        onOpenPlayer = {
                                             page = "播放"
                                             headerCollapse = 0f
                                         }
-                                    )
+                                    }
+                                )
+
+                                if (currentSong != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .fillMaxWidth()
+                                            .padding(
+                                                horizontal = 4.dp,
+                                                vertical = 8.dp
+                                            )
+                                    ) {
+                                        PlaybackCapsule(
+                                            song = currentSong,
+                                            isPlaying = isPlaying,
+                                            audioPlayer = audioPlayer,
+                                            onOpenPlayer = {
+                                                page = "播放"
+                                                headerCollapse = 0f
+                                            }
+                                        )
+                                    }
                                 }
                             }
+
+                            "播放" -> PlayerPage(
+                                song = currentSong,
+                                isPlaying = isPlaying,
+                                colors = colors,
+                                onToggle = {
+                                    audioPlayer.togglePlayPause()
+                                },
+                                onNext = {
+                                    audioPlayer.next()
+                                },
+                                onPrevious = {
+                                    audioPlayer.previous()
+                                },
+                                onClose = {
+                                    page = "本地"
+                                    headerCollapse = 0f
+                                }
+                            )
+
+                            "设置" -> SettingsPage(
+                                settings = settings,
+                                colors = colors,
+                                onChange = ::updateSettings
+                            )
                         }
-
-                        "播放" -> PlayerPage(
-                            song = currentSong,
-                            isPlaying = isPlaying,
-                            colors = colors,
-                            onToggle = {
-                                audioPlayer.togglePlayPause()
-                            },
-                            onNext = {
-                                audioPlayer.next()
-                            },
-                            onPrevious = {
-                                audioPlayer.previous()
-                            }
-                        )
-
-                        "设置" -> SettingsPage(
-                            settings = settings,
-                            colors = colors,
-                            onChange = ::updateSettings
-                        )
                     }
                 }
             }
@@ -567,10 +578,10 @@ fun LocalPage(
     val currentOnScrollDelta by rememberUpdatedState(onScrollDelta)
 
     val nestedScrollConnection = remember {
-        object : NestedScrollConnection {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
             override fun onPreScroll(
                 available: Offset,
-                source: NestedScrollSource
+                source: androidx.compose.ui.input.nestedscroll.NestedScrollSource
             ): Offset {
                 currentOnScrollDelta(available.y)
                 return Offset.Zero
@@ -1352,7 +1363,8 @@ fun PlayerPage(
     colors: AetherColors,
     onToggle: () -> Unit,
     onNext: () -> Unit,
-    onPrevious: () -> Unit
+    onPrevious: () -> Unit,
+    onClose: () -> Unit
 ) {
     val context = LocalContext.current
 
@@ -1399,7 +1411,29 @@ fun PlayerPage(
     )
 
     Column(
-        Modifier.fillMaxWidth(),
+        Modifier
+            .fillMaxWidth()
+            .pointerInput(onClose) {
+                var dragDistance = 0f
+
+                detectVerticalDragGestures(
+                    onVerticalDrag = { change, dragAmount ->
+                        if (dragAmount > 0f) {
+                            change.consume()
+                            dragDistance += dragAmount
+                        }
+                    },
+                    onDragEnd = {
+                        if (dragDistance > 100.dp.toPx()) {
+                            onClose()
+                        }
+                        dragDistance = 0f
+                    },
+                    onDragCancel = {
+                        dragDistance = 0f
+                    }
+                )
+            },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
