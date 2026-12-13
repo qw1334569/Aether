@@ -6,10 +6,12 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +25,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -44,13 +48,20 @@ fun PlaybackCapsule(
 ) {
     val context = LocalContext.current
 
-    var position by remember {
-        mutableLongStateOf(0L)
-    }
+    var position by remember { mutableLongStateOf(0L) }
+    var duration by remember { mutableLongStateOf(0L) }
+    var dragOffset by remember { mutableFloatStateOf(0f) }
 
-    var duration by remember {
-        mutableLongStateOf(0L)
-    }
+    val animatedDragOffset by animateFloatAsState(
+        targetValue = dragOffset,
+        animationSpec = spring(
+            dampingRatio = 0.72f,
+            stiffness = 380f
+        ),
+        label = "capsuleDrag"
+    )
+
+    val liftProgress = (-dragOffset / 110f).coerceIn(0f, 1f)
 
     LaunchedEffect(song?.uri, isPlaying) {
         while (true) {
@@ -67,8 +78,7 @@ fun PlaybackCapsule(
     }
 
     val progress = if (duration > 0L) {
-        (position.toFloat() / duration.toFloat())
-            .coerceIn(0f, 1f)
+        (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
     } else {
         0f
     }
@@ -83,7 +93,6 @@ fun PlaybackCapsule(
         key1 = song?.uri
     ) {
         value = null
-
         val uri = song?.uri ?: return@produceState
 
         value = withContext(Dispatchers.IO) {
@@ -91,15 +100,10 @@ fun PlaybackCapsule(
 
             try {
                 retriever.setDataSource(context, uri)
-
                 val bytes = retriever.embeddedPicture
 
                 if (bytes != null) {
-                    BitmapFactory.decodeByteArray(
-                        bytes,
-                        0,
-                        bytes.size
-                    )
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 } else {
                     null
                 }
@@ -116,18 +120,48 @@ fun PlaybackCapsule(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                translationY = animatedDragOffset
+                val scale = 1f + liftProgress * 0.055f
+                scaleX = scale
+                scaleY = scale
+            }
             .border(
                 width = 1.dp,
                 brush = Brush.linearGradient(
                     listOf(
-                        Color.White.copy(alpha = 0.34f),
-                        Color.White.copy(alpha = 0.06f),
-                        Color.White.copy(alpha = 0.20f)
+                        Color.White.copy(alpha = 0.38f),
+                        Color.White.copy(alpha = 0.07f),
+                        Color.White.copy(alpha = 0.24f)
                     )
                 ),
                 shape = RoundedCornerShape(27.dp)
             )
-            .clickable(onClick = onOpenPlayer),
+            .pointerInput(Unit) {
+                detectTapGestures {
+                    onOpenPlayer()
+                }
+            }
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        dragOffset = (dragOffset + dragAmount)
+                            .coerceIn(-150f, 0f)
+                    },
+                    onDragEnd = {
+                        if (dragOffset < -65f) {
+                            dragOffset = 0f
+                            onOpenPlayer()
+                        } else {
+                            dragOffset = 0f
+                        }
+                    },
+                    onDragCancel = {
+                        dragOffset = 0f
+                    }
+                )
+            },
         shape = RoundedCornerShape(27.dp),
         color = Color(0xCC202C43),
         shadowElevation = 16.dp
@@ -264,9 +298,7 @@ fun PlaybackCapsule(
                         .weight(1f)
                         .height(3.dp)
                         .clip(CircleShape)
-                        .background(
-                            Color.White.copy(alpha = 0.16f)
-                        )
+                        .background(Color.White.copy(alpha = 0.16f))
                 ) {
                     Box(
                         modifier = Modifier
