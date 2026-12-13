@@ -1,9 +1,13 @@
 
 package com.aether.player
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,13 +22,53 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
+
+    private var hasAudioPermission by mutableStateOf(false)
+
+    private val audioPermissionLauncher =
+        registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) {
+            hasAudioPermission = it
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        checkAudioPermission()
+
         setContent {
-            AetherApp()
+            AetherApp(
+                hasAudioPermission = hasAudioPermission,
+                onRequestPermission = {
+                    requestAudioPermission()
+                }
+            )
+        }
+    }
+
+    private fun checkAudioPermission() {
+        val permission = getAudioPermission()
+
+        hasAudioPermission =
+            ContextCompat.checkSelfPermission(
+                this,
+                permission
+            ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun requestAudioPermission() {
+        audioPermissionLauncher.launch(getAudioPermission())
+    }
+
+    private fun getAudioPermission(): String {
+        return if (Build.VERSION.SDK_INT >= 33) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
         }
     }
 }
@@ -34,7 +78,10 @@ private val Glass = Color(0xFF1B263A)
 private val Accent = Color(0xFF9BB8FF)
 
 @Composable
-fun AetherApp() {
+fun AetherApp(
+    hasAudioPermission: Boolean,
+    onRequestPermission: () -> Unit
+) {
     var page by remember { mutableStateOf("本地") }
 
     MaterialTheme(
@@ -69,11 +116,16 @@ fun AetherApp() {
             Spacer(Modifier.height(12.dp))
 
             when (page) {
-                "本地" -> LocalPage()
+                "本地" -> LocalPage(
+                    hasAudioPermission,
+                    onRequestPermission
+                )
+
                 "播放" -> SimplePage(
                     "正在播放",
                     "你的音乐，即将开始。"
                 )
+
                 else -> SimplePage(
                     "设置",
                     "自定义你的 Aether。"
@@ -85,16 +137,14 @@ fun AetherApp() {
             GlassPanel {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement =
-                        Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     listOf("本地", "播放", "设置").forEach {
                         Column(
                             modifier = Modifier
                                 .clickable { page = it }
                                 .padding(12.dp),
-                            horizontalAlignment =
-                                Alignment.CenterHorizontally
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
                                 text = it,
@@ -114,7 +164,10 @@ fun AetherApp() {
 }
 
 @Composable
-fun LocalPage() {
+fun LocalPage(
+    hasAudioPermission: Boolean,
+    onRequestPermission: () -> Unit
+) {
     Column {
         Text(
             text = "你的音乐",
@@ -150,7 +203,10 @@ fun LocalPage() {
                 Spacer(Modifier.height(12.dp))
 
                 Text(
-                    text = "音乐将在这里呈现",
+                    text = if (hasAudioPermission)
+                        "音乐权限已授权"
+                    else
+                        "需要访问本地音乐",
                     fontSize = 17.sp,
                     color = Color.White,
                     fontWeight = FontWeight.Medium
@@ -159,10 +215,27 @@ fun LocalPage() {
                 Spacer(Modifier.height(8.dp))
 
                 Text(
-                    text = "扫描本地音乐后即可开始聆听",
+                    text = if (hasAudioPermission)
+                        "准备扫描你的本地音乐"
+                    else
+                        "授权后即可读取手机中的音乐",
                     fontSize = 12.sp,
                     color = Color.LightGray
                 )
+
+                if (!hasAudioPermission) {
+                    Spacer(Modifier.height(20.dp))
+
+                    Button(
+                        onClick = onRequestPermission,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Accent,
+                            contentColor = Background
+                        )
+                    ) {
+                        Text("授权访问音乐")
+                    }
+                }
             }
         }
     }
