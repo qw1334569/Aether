@@ -323,7 +323,18 @@ fun AetherApp(
     var headerCollapse by remember {
         mutableFloatStateOf(0f)
     }
+    var capsuleExpansion by remember {
+    mutableFloatStateOf(0f)
+    }
 
+    val animatedCapsuleExpansion by animateFloatAsState(
+    targetValue = capsuleExpansion,
+    animationSpec = spring(
+        dampingRatio = 0.78f,
+        stiffness = 240f
+    ),
+    label = "capsuleExpansion"
+)
     val animatedCollapse by animateFloatAsState(
         targetValue = headerCollapse,
         animationSpec = spring(
