@@ -26,8 +26,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,7 +49,9 @@ fun PlaybackCapsule(
     audioPlayer: AudioPlayer,
     onOpenPlayer: () -> Unit,
     onDragProgress: (Float) -> Unit,
-    onDragEnd: (Boolean) -> Unit
+    onDragEnd: (Boolean) -> Unit,
+    onArtworkReady: (Bitmap?) -> Unit = {},
+    onArtworkPosition: (Rect) -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -115,6 +120,10 @@ fun PlaybackCapsule(
                 runCatching { retriever.release() }
             }
         }
+    }
+
+    LaunchedEffect(artwork) {
+        onArtworkReady(artwork)
     }
 
     Surface(
@@ -189,6 +198,9 @@ fun PlaybackCapsule(
             ) {
                 Crossfade(
                     targetState = artwork,
+                    modifier = Modifier.onGloballyPositioned { coordinates ->
+                        onArtworkPosition(coordinates.boundsInRoot())
+                    },
                     label = "capsuleArtwork"
                 ) { image ->
                     if (image != null) {
