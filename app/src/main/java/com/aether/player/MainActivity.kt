@@ -318,6 +318,10 @@ fun AetherApp(
         mutableFloatStateOf(0f)
     }
 
+    var capsuleIsDragging by remember {
+        mutableStateOf(false)
+    }
+
     val animatedCapsuleExpansion by animateFloatAsState(
         targetValue = capsuleExpansion,
         animationSpec = spring(
@@ -326,6 +330,15 @@ fun AetherApp(
         ),
         label = "capsuleExpansion"
     )
+
+    // 拖动时使用手指的实时进度；松手后使用弹簧动画进度。
+    val displayedCapsuleExpansion = (
+        if (capsuleIsDragging) {
+            capsuleExpansion
+        } else {
+            animatedCapsuleExpansion
+        }
+    ).coerceIn(0f, 1f)
 
     val animatedCollapse by animateFloatAsState(
         targetValue = headerCollapse,
@@ -354,6 +367,7 @@ fun AetherApp(
         page = "本地"
         headerCollapse = 0f
         capsuleExpansion = 0f
+        capsuleIsDragging = false
     }
 
     MaterialTheme(
@@ -423,6 +437,7 @@ fun AetherApp(
                                 page = "本地"
                                 headerCollapse = 0f
                                 capsuleExpansion = 0f
+                                capsuleIsDragging = false
                             }
                         ) {
                             Text(
@@ -486,6 +501,7 @@ fun AetherApp(
                                             page = "播放"
                                             headerCollapse = 0f
                                             capsuleExpansion = 0f
+                                            capsuleIsDragging = false
                                         }
                                     }
                                 )
@@ -506,13 +522,17 @@ fun AetherApp(
                                             audioPlayer = audioPlayer,
                                             onOpenPlayer = {
                                                 capsuleExpansion = 0f
+                                                capsuleIsDragging = false
                                                 page = "播放"
                                                 headerCollapse = 0f
                                             },
                                             onDragProgress = { progress ->
+                                                capsuleIsDragging = true
                                                 capsuleExpansion = progress
                                             },
                                             onDragEnd = { shouldExpand ->
+                                                capsuleIsDragging = false
+
                                                 if (shouldExpand) {
                                                     capsuleExpansion = 1f
                                                     page = "播放"
@@ -543,6 +563,7 @@ fun AetherApp(
                                     page = "本地"
                                     headerCollapse = 0f
                                     capsuleExpansion = 0f
+                                    capsuleIsDragging = false
                                 }
                             )
 
@@ -552,6 +573,62 @@ fun AetherApp(
                                 onChange = ::updateSettings
                             )
                         }
+                    }
+                }
+            }
+
+            // 播放页面跟随胶囊手势展开
+            if (
+                page == "本地" &&
+                currentSong != null &&
+                displayedCapsuleExpansion > 0.001f
+            ) {
+                val expansion = displayedCapsuleExpansion
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Color.Black.copy(
+                                alpha = 0.62f * expansion
+                            )
+                        )
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                alpha = expansion
+
+                                val scale = 0.82f + 0.18f * expansion
+                                scaleX = scale
+                                scaleY = scale
+
+                                translationY =
+                                    size.height * (1f - expansion) * 0.28f
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        PlayerPage(
+                            song = currentSong,
+                            isPlaying = isPlaying,
+                            colors = colors,
+                            onToggle = {
+                                audioPlayer.togglePlayPause()
+                            },
+                            onNext = {
+                                audioPlayer.next()
+                            },
+                            onPrevious = {
+                                audioPlayer.previous()
+                            },
+                            onClose = {
+                                capsuleExpansion = 0f
+                                capsuleIsDragging = false
+                                page = "本地"
+                                headerCollapse = 0f
+                            }
+                        )
                     }
                 }
             }
