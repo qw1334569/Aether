@@ -1,5 +1,6 @@
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 package com.aether.player
+
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 
 import android.Manifest
 import android.content.Context
