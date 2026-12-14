@@ -44,13 +44,16 @@ fun PlaybackCapsule(
     song: AudioTrack?,
     isPlaying: Boolean,
     audioPlayer: AudioPlayer,
-    onOpenPlayer: () -> Unit
+    onOpenPlayer: () -> Unit,
+    onDragProgress: (Float) -> Unit,
+    onDragEnd: (Boolean) -> Unit
 ) {
     val context = LocalContext.current
 
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(0L) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
+    var isDragging by remember { mutableStateOf(false) }
 
     val animatedDragOffset by animateFloatAsState(
         targetValue = dragOffset,
@@ -61,7 +64,8 @@ fun PlaybackCapsule(
         label = "capsuleDrag"
     )
 
-    val liftProgress = (-animatedDragOffset / 110f).coerceIn(0f, 1f)
+    val displayOffset = if (isDragging) dragOffset else animatedDragOffset
+    val liftProgress = (-displayOffset / 150f).coerceIn(0f, 1f)
 
     LaunchedEffect(song?.uri, isPlaying) {
         while (true) {
@@ -117,7 +121,7 @@ fun PlaybackCapsule(
         modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
-                translationY = animatedDragOffset
+                translationY = displayOffset
                 val scale = 1f + liftProgress * 0.055f
                 scaleX = scale
                 scaleY = scale
@@ -134,27 +138,38 @@ fun PlaybackCapsule(
                 shape = RoundedCornerShape(27.dp)
             )
             .clickable {
-                if (dragOffset == 0f) {
+                if (!isDragging && dragOffset == 0f) {
                     onOpenPlayer()
                 }
             }
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
+                    onDragStart = {
+                        isDragging = true
+                    },
                     onVerticalDrag = { change, dragAmount ->
                         change.consume()
+
                         dragOffset = (dragOffset + dragAmount)
                             .coerceIn(-150f, 0f)
+
+                        val progress = (-dragOffset / 150f)
+                            .coerceIn(0f, 1f)
+
+                        onDragProgress(progress)
                     },
                     onDragEnd = {
-                        if (dragOffset < -65f) {
-                            dragOffset = 0f
-                            onOpenPlayer()
-                        } else {
-                            dragOffset = 0f
-                        }
+                        val shouldExpand = dragOffset < -65f
+
+                        isDragging = false
+                        dragOffset = 0f
+
+                        onDragEnd(shouldExpand)
                     },
                     onDragCancel = {
+                        isDragging = false
                         dragOffset = 0f
+                        onDragEnd(false)
                     }
                 )
             },
