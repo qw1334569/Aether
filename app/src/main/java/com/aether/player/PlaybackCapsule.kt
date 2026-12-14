@@ -10,7 +10,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -61,7 +61,7 @@ fun PlaybackCapsule(
         label = "capsuleDrag"
     )
 
-    val liftProgress = (-dragOffset / 110f).coerceIn(0f, 1f)
+    val liftProgress = (-animatedDragOffset / 110f).coerceIn(0f, 1f)
 
     LaunchedEffect(song?.uri, isPlaying) {
         while (true) {
@@ -97,11 +97,9 @@ fun PlaybackCapsule(
 
         value = withContext(Dispatchers.IO) {
             val retriever = MediaMetadataRetriever()
-
             try {
                 retriever.setDataSource(context, uri)
                 val bytes = retriever.embeddedPicture
-
                 if (bytes != null) {
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 } else {
@@ -110,9 +108,7 @@ fun PlaybackCapsule(
             } catch (_: Exception) {
                 null
             } finally {
-                runCatching {
-                    retriever.release()
-                }
+                runCatching { retriever.release() }
             }
         }
     }
@@ -137,8 +133,8 @@ fun PlaybackCapsule(
                 ),
                 shape = RoundedCornerShape(27.dp)
             )
-            .pointerInput(Unit) {
-                detectTapGestures {
+            .clickable {
+                if (dragOffset == 0f) {
                     onOpenPlayer()
                 }
             }
@@ -239,11 +235,7 @@ fun PlaybackCapsule(
                     )
                 }
 
-                IconButton(
-                    onClick = {
-                        audioPlayer.previous()
-                    }
-                ) {
+                IconButton(onClick = { audioPlayer.previous() }) {
                     Text(
                         "◀|",
                         color = Color.White,
@@ -252,11 +244,7 @@ fun PlaybackCapsule(
                     )
                 }
 
-                IconButton(
-                    onClick = {
-                        audioPlayer.togglePlayPause()
-                    }
-                ) {
+                IconButton(onClick = { audioPlayer.togglePlayPause() }) {
                     Text(
                         if (isPlaying) "Ⅱ" else "▶",
                         color = Color(0xFFDCE7FF),
@@ -265,11 +253,7 @@ fun PlaybackCapsule(
                     )
                 }
 
-                IconButton(
-                    onClick = {
-                        audioPlayer.next()
-                    }
-                ) {
+                IconButton(onClick = { audioPlayer.next() }) {
                     Text(
                         "|▶",
                         color = Color.White,
