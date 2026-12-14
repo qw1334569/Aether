@@ -1,6 +1,5 @@
-package com.aether.player
 
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+package com.aether.player
 
 import android.Manifest
 import android.content.Context
@@ -37,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -116,7 +116,6 @@ private fun getThemeColors(settings: ListSettings): AetherColors {
             Color.White,
             Color(0xFFB8C0D0)
         )
-
         ThemePreset.PURPLE -> AetherColors(
             Color(0xFF100B1C),
             Color(0xFF30213F),
@@ -125,7 +124,6 @@ private fun getThemeColors(settings: ListSettings): AetherColors {
             Color.White,
             Color(0xFFD0C1DA)
         )
-
         ThemePreset.BLACK -> AetherColors(
             Color(0xFF050505),
             Color(0xFF1B1B1B),
@@ -134,7 +132,6 @@ private fun getThemeColors(settings: ListSettings): AetherColors {
             Color.White,
             Color(0xFFAAAAAA)
         )
-
         ThemePreset.GREEN -> AetherColors(
             Color(0xFF07140F),
             Color(0xFF18352A),
@@ -146,7 +143,6 @@ private fun getThemeColors(settings: ListSettings): AetherColors {
     }
 
     val custom = settings.customAccent.trim()
-
     val customColor = try {
         if (custom.matches(Regex("^#([0-9A-Fa-f]{6})$"))) {
             Color(android.graphics.Color.parseColor(custom))
@@ -176,29 +172,23 @@ private fun loadSettings(context: Context): ListSettings {
                 p.getString("density", "STANDARD")!!
             )
         }.getOrDefault(SongDensity.STANDARD),
-
         rowSpacing = p.getFloat("rowSpacing", 8f),
         artworkSpacing = p.getFloat("artworkSpacing", 12f),
         sidePadding = p.getFloat("sidePadding", 4f),
         textSpacing = p.getFloat("textSpacing", 4f),
-
         dividerEnabled = p.getBoolean("dividerEnabled", true),
-
         dividerStyle = runCatching {
             DividerStyle.valueOf(
                 p.getString("dividerStyle", "SOLID")!!
             )
         }.getOrDefault(DividerStyle.SOLID),
-
         dividerThickness = p.getFloat("dividerThickness", 1f),
         dividerAlpha = p.getFloat("dividerAlpha", 0.12f),
-
         theme = runCatching {
             ThemePreset.valueOf(
                 p.getString("theme", "OCEAN")!!
             )
         }.getOrDefault(ThemePreset.OCEAN),
-
         customAccent = p.getString("customAccent", "") ?: ""
     )
 }
@@ -323,18 +313,20 @@ fun AetherApp(
     var headerCollapse by remember {
         mutableFloatStateOf(0f)
     }
+
     var capsuleExpansion by remember {
-    mutableFloatStateOf(0f)
+        mutableFloatStateOf(0f)
     }
 
     val animatedCapsuleExpansion by animateFloatAsState(
-    targetValue = capsuleExpansion,
-    animationSpec = spring(
-        dampingRatio = 0.78f,
-        stiffness = 240f
-    ),
-    label = "capsuleExpansion"
-)
+        targetValue = capsuleExpansion,
+        animationSpec = spring(
+            dampingRatio = 0.78f,
+            stiffness = 240f
+        ),
+        label = "capsuleExpansion"
+    )
+
     val animatedCollapse by animateFloatAsState(
         targetValue = headerCollapse,
         animationSpec = spring(
@@ -361,6 +353,7 @@ fun AetherApp(
     BackHandler(enabled = page != "本地") {
         page = "本地"
         headerCollapse = 0f
+        capsuleExpansion = 0f
     }
 
     MaterialTheme(
@@ -429,6 +422,7 @@ fun AetherApp(
                             onClick = {
                                 page = "本地"
                                 headerCollapse = 0f
+                                capsuleExpansion = 0f
                             }
                         ) {
                             Text(
@@ -491,6 +485,7 @@ fun AetherApp(
 
                                             page = "播放"
                                             headerCollapse = 0f
+                                            capsuleExpansion = 0f
                                         }
                                     }
                                 )
@@ -506,27 +501,26 @@ fun AetherApp(
                                             )
                                     ) {
                                         PlaybackCapsule(
-    song = currentSong,
-    isPlaying = isPlaying,
-    audioPlayer = audioPlayer,
-    onOpenPlayer = {
-        capsuleExpansion = 0f
-        page = "播放"
-        headerCollapse = 0f
-    },
-    onDragProgress = { progress ->
-        capsuleExpansion = progress
-    },
-    onDragEnd = { shouldExpand ->
-        if (shouldExpand) {
-            capsuleExpansion = 1f
-            page = "播放"
-            headerCollapse = 0f
-        } else {
-            capsuleExpansion = 0f
-        }
-    }
-)                                            }
+                                            song = currentSong,
+                                            isPlaying = isPlaying,
+                                            audioPlayer = audioPlayer,
+                                            onOpenPlayer = {
+                                                capsuleExpansion = 0f
+                                                page = "播放"
+                                                headerCollapse = 0f
+                                            },
+                                            onDragProgress = { progress ->
+                                                capsuleExpansion = progress
+                                            },
+                                            onDragEnd = { shouldExpand ->
+                                                if (shouldExpand) {
+                                                    capsuleExpansion = 1f
+                                                    page = "播放"
+                                                    headerCollapse = 0f
+                                                } else {
+                                                    capsuleExpansion = 0f
+                                                }
+                                            }
                                         )
                                     }
                                 }
@@ -548,6 +542,7 @@ fun AetherApp(
                                 onClose = {
                                     page = "本地"
                                     headerCollapse = 0f
+                                    capsuleExpansion = 0f
                                 }
                             )
 
