@@ -1,4 +1,3 @@
-
 package com.aether.player
 
 import android.Manifest
@@ -90,6 +89,17 @@ enum class DividerStyle(val label: String) {
     FADE("渐隐线")
 }
 
+enum class AnimationSpeed(
+    val label: String,
+    val multiplier: Float
+) {
+    SLOW("慢速 0.5x", 0.5f),
+    SOFT("柔和 0.75x", 0.75f),
+    STANDARD("标准 1.0x", 1f),
+    FAST("快速 1.25x", 1.25f),
+    VERY_FAST("极速 1.5x", 1.5f)
+}
+
 data class ListSettings(
     val density: SongDensity = SongDensity.STANDARD,
     val rowSpacing: Float = 8f,
@@ -101,7 +111,8 @@ data class ListSettings(
     val dividerThickness: Float = 1f,
     val dividerAlpha: Float = 0.12f,
     val theme: ThemePreset = ThemePreset.OCEAN,
-    val customAccent: String = ""
+    val customAccent: String = "",
+    val animationSpeed: AnimationSpeed = AnimationSpeed.STANDARD
 )
 
 data class AetherColors(
@@ -196,7 +207,12 @@ private fun loadSettings(context: Context): ListSettings {
                 p.getString("theme", "OCEAN")!!
             )
         }.getOrDefault(ThemePreset.OCEAN),
-        customAccent = p.getString("customAccent", "") ?: ""
+        customAccent = p.getString("customAccent", "") ?: "",
+        animationSpeed = runCatching {
+            AnimationSpeed.valueOf(
+                p.getString("animationSpeed", "STANDARD")!!
+            )
+        }.getOrDefault(AnimationSpeed.STANDARD)
     )
 }
 
@@ -216,6 +232,7 @@ private fun saveSettings(context: Context, s: ListSettings) {
         putFloat("dividerAlpha", s.dividerAlpha)
         putString("theme", s.theme.name)
         putString("customAccent", s.customAccent)
+        putString("animationSpeed", s.animationSpeed.name)
         apply()
     }
 }
@@ -281,6 +298,8 @@ fun AetherApp(
         mutableStateOf(loadSettings(context))
     }
 
+    val animationMultiplier = settings.animationSpeed.multiplier
+
     var page by remember { mutableStateOf("本地") }
     var currentSong by remember { mutableStateOf<AudioTrack?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -330,12 +349,10 @@ fun AetherApp(
         mutableStateOf(false)
     }
 
-    // 共享封面动画状态
     var sharedArtworkTransition by remember {
         mutableStateOf(false)
     }
 
-    // 胶囊封面与播放页封面的共享位置数据
     var capsuleArtworkRect by remember {
         mutableStateOf<Rect?>(null)
     }
@@ -352,12 +369,11 @@ fun AetherApp(
         targetValue = capsuleExpansion,
         animationSpec = spring(
             dampingRatio = 0.78f,
-            stiffness = 240f
+            stiffness = 240f * animationMultiplier * animationMultiplier
         ),
         label = "capsuleExpansion"
     )
 
-    // 拖动时使用手指的实时进度；松手后使用弹簧动画进度。
     val displayedCapsuleExpansion = (
         if (capsuleIsDragging) {
             capsuleExpansion
@@ -366,7 +382,6 @@ fun AetherApp(
         }
     ).coerceIn(0f, 1f)
 
-    // 页面展开或回弹完成后，结束共享封面覆盖。
     LaunchedEffect(
         page,
         sharedArtworkTransition,
@@ -380,7 +395,7 @@ fun AetherApp(
 
         if (page == "播放") {
             if (displayedCapsuleExpansion >= 0.98f) {
-                delay(700)
+                delay((700 / animationMultiplier).toLong())
                 sharedArtworkTransition = false
             }
         } else if (
@@ -389,7 +404,7 @@ fun AetherApp(
             capsuleExpansion <= 0.001f &&
             animatedCapsuleExpansion <= 0.001f
         ) {
-            delay(450)
+            delay((450 / animationMultiplier).toLong())
             sharedArtworkTransition = false
         }
     }
@@ -398,7 +413,7 @@ fun AetherApp(
         targetValue = headerCollapse,
         animationSpec = spring(
             dampingRatio = 0.85f,
-            stiffness = 280f
+            stiffness = 280f * animationMultiplier * animationMultiplier
         ),
         label = "headerCollapse"
     )
@@ -521,7 +536,7 @@ fun AetherApp(
                     Crossfade(
                         targetState = page,
                         animationSpec = tween(
-                            durationMillis = 360,
+                            durationMillis = (360 / animationMultiplier).roundToInt(),
                             easing = FastOutSlowInEasing
                         ),
                         label = "aetherPageTransition"
@@ -619,6 +634,7 @@ fun AetherApp(
                                 song = currentSong,
                                 isPlaying = isPlaying,
                                 colors = colors,
+                                animationMultiplier = animationMultiplier,
                                 onToggle = {
                                     audioPlayer.togglePlayPause()
                                 },
@@ -653,7 +669,6 @@ fun AetherApp(
                 }
             }
 
-            // 播放页面跟随胶囊手势展开
             if (
                 page == "本地" &&
                 currentSong != null &&
@@ -675,9 +690,6 @@ fun AetherApp(
                             .fillMaxSize()
                             .graphicsLayer {
                                 alpha = expansion
-
-                                // 保持播放页封面目标位置稳定，
-                                // 由共享封面负责移动和放大。
                                 scaleX = 1f
                                 scaleY = 1f
                                 translationY = 0f
@@ -688,6 +700,7 @@ fun AetherApp(
                             song = currentSong,
                             isPlaying = isPlaying,
                             colors = colors,
+                            animationMultiplier = animationMultiplier,
                             onToggle = {
                                 audioPlayer.togglePlayPause()
                             },
@@ -713,7 +726,6 @@ fun AetherApp(
                 }
             }
 
-            // 共享封面：从胶囊封面位置移动到播放页封面位置。
             if (
                 sharedArtworkTransition &&
                 capsuleArtwork != null &&
@@ -1245,6 +1257,76 @@ fun SettingsPage(
                     .padding(18.dp)
             ) {
                 Text(
+                    "动画速度",
+                    color = colors.text,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(Modifier.height(6.dp))
+
+                Text(
+                    "调整胶囊展开、封面移动、页面切换和标题栏动画速度。",
+                    color = colors.secondaryText,
+                    fontSize = 12.sp
+                )
+
+                Spacer(Modifier.height(12.dp))
+
+                AnimationSpeed.values().forEach { option ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                onChange(
+                                    settings.copy(animationSpeed = option)
+                                )
+                            }
+                            .padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                option.label,
+                                color = colors.text
+                            )
+
+                            Text(
+                                when (option) {
+                                    AnimationSpeed.SLOW -> "最舒缓，动画持续时间更长"
+                                    AnimationSpeed.SOFT -> "柔和自然，推荐选择"
+                                    AnimationSpeed.STANDARD -> "默认动画速度"
+                                    AnimationSpeed.FAST -> "更快速地完成过渡"
+                                    AnimationSpeed.VERY_FAST -> "尽可能快速完成过渡"
+                                },
+                                color = colors.secondaryText,
+                                fontSize = 11.sp
+                            )
+                        }
+
+                        RadioButton(
+                            selected = settings.animationSpeed == option,
+                            onClick = {
+                                onChange(
+                                    settings.copy(animationSpeed = option)
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        GlassPanel(colors) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp)
+            ) {
+                Text(
                     "歌曲列表大小",
                     color = colors.text,
                     fontSize = 18.sp,
@@ -1581,6 +1663,7 @@ fun PlayerPage(
     song: AudioTrack?,
     isPlaying: Boolean,
     colors: AetherColors,
+    animationMultiplier: Float = 1f,
     onToggle: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
@@ -1693,7 +1776,9 @@ fun PlayerPage(
                         .graphicsLayer {
                             alpha = artworkAlpha
                         },
-                    animationSpec = tween(650),
+                    animationSpec = tween(
+                        (650 / animationMultiplier).roundToInt()
+                    ),
                     label = "albumArtTransition"
                 ) { artwork ->
                     if (artwork != null) {
