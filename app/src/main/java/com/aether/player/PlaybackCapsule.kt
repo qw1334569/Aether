@@ -51,7 +51,8 @@ fun PlaybackCapsule(
     onDragProgress: (Float) -> Unit,
     onDragEnd: (Boolean) -> Unit,
     onArtworkReady: (Bitmap?) -> Unit = {},
-    onArtworkPosition: (Rect) -> Unit = {}
+    onArtworkPosition: (Rect) -> Unit = {},
+    artworkAlpha: Float = 1f
 ) {
     val context = LocalContext.current
 
@@ -198,9 +199,13 @@ fun PlaybackCapsule(
             ) {
                 Crossfade(
                     targetState = artwork,
-                    modifier = Modifier.onGloballyPositioned { coordinates ->
-                        onArtworkPosition(coordinates.boundsInRoot())
-                    },
+                    modifier = Modifier
+                        .onGloballyPositioned { coordinates ->
+                            onArtworkPosition(coordinates.boundsInRoot())
+                        }
+                        .graphicsLayer {
+                            alpha = artworkAlpha.coerceIn(0f, 1f)
+                        },
                     label = "capsuleArtwork"
                 ) { image ->
                     if (image != null) {
