@@ -506,13 +506,27 @@ fun AetherApp(
                                             )
                                     ) {
                                         PlaybackCapsule(
-                                            song = currentSong,
-                                            isPlaying = isPlaying,
-                                            audioPlayer = audioPlayer,
-                                            onOpenPlayer = {
-                                                page = "播放"
-                                                headerCollapse = 0f
-                                            }
+    song = currentSong,
+    isPlaying = isPlaying,
+    audioPlayer = audioPlayer,
+    onOpenPlayer = {
+        capsuleExpansion = 0f
+        page = "播放"
+        headerCollapse = 0f
+    },
+    onDragProgress = { progress ->
+        capsuleExpansion = progress
+    },
+    onDragEnd = { shouldExpand ->
+        if (shouldExpand) {
+            capsuleExpansion = 1f
+            page = "播放"
+            headerCollapse = 0f
+        } else {
+            capsuleExpansion = 0f
+        }
+    }
+)                                            }
                                         )
                                     }
                                 }
