@@ -36,9 +36,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -322,6 +325,19 @@ fun AetherApp(
         mutableStateOf(false)
     }
 
+    // 胶囊封面与播放页封面的共享位置数据
+    var capsuleArtworkRect by remember {
+        mutableStateOf<Rect?>(null)
+    }
+
+    var playerArtworkRect by remember {
+        mutableStateOf<Rect?>(null)
+    }
+
+    var capsuleArtwork by remember {
+        mutableStateOf<Bitmap?>(null)
+    }
+
     val animatedCapsuleExpansion by animateFloatAsState(
         targetValue = capsuleExpansion,
         animationSpec = spring(
@@ -540,6 +556,12 @@ fun AetherApp(
                                                 } else {
                                                     capsuleExpansion = 0f
                                                 }
+                                            },
+                                            onArtworkReady = { bitmap ->
+                                                capsuleArtwork = bitmap
+                                            },
+                                            onArtworkPosition = { rect ->
+                                                capsuleArtworkRect = rect
                                             }
                                         )
                                     }
@@ -564,6 +586,9 @@ fun AetherApp(
                                     headerCollapse = 0f
                                     capsuleExpansion = 0f
                                     capsuleIsDragging = false
+                                },
+                                onArtworkPosition = { rect ->
+                                    playerArtworkRect = rect
                                 }
                             )
 
@@ -627,6 +652,9 @@ fun AetherApp(
                                 capsuleIsDragging = false
                                 page = "本地"
                                 headerCollapse = 0f
+                            },
+                            onArtworkPosition = { rect ->
+                                playerArtworkRect = rect
                             }
                         )
                     }
@@ -1462,7 +1490,9 @@ fun PlayerPage(
     onToggle: () -> Unit,
     onNext: () -> Unit,
     onPrevious: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onArtworkPosition: (Rect) -> Unit = {},
+    artworkAlpha: Float = 1f
 ) {
     val context = LocalContext.current
 
@@ -1561,6 +1591,14 @@ fun PlayerPage(
             ) {
                 Crossfade(
                     targetState = albumArt,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { coordinates ->
+                            onArtworkPosition(coordinates.boundsInRoot())
+                        }
+                        .graphicsLayer {
+                            alpha = artworkAlpha
+                        },
                     animationSpec = tween(650),
                     label = "albumArtTransition"
                 ) { artwork ->
