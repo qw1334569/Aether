@@ -43,8 +43,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -54,8 +56,10 @@ import com.aether.player.data.AudioTrack
 import com.aether.player.data.LocalAudioRepository
 import com.aether.player.playback.AudioPlayer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 private val Background = Color(0xFF080B15)
 private val Glass = Color(0xFF202C43)
@@ -271,6 +275,7 @@ fun AetherApp(
     onRequestPermission: () -> Unit
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
 
     var settings by remember {
         mutableStateOf(loadSettings(context))
@@ -325,6 +330,11 @@ fun AetherApp(
         mutableStateOf(false)
     }
 
+    // 共享封面动画状态
+    var sharedArtworkTransition by remember {
+        mutableStateOf(false)
+    }
+
     // 胶囊封面与播放页封面的共享位置数据
     var capsuleArtworkRect by remember {
         mutableStateOf<Rect?>(null)
@@ -356,6 +366,34 @@ fun AetherApp(
         }
     ).coerceIn(0f, 1f)
 
+    // 页面展开或回弹完成后，结束共享封面覆盖。
+    LaunchedEffect(
+        page,
+        sharedArtworkTransition,
+        capsuleExpansion,
+        capsuleIsDragging,
+        animatedCapsuleExpansion
+    ) {
+        if (!sharedArtworkTransition) {
+            return@LaunchedEffect
+        }
+
+        if (page == "播放") {
+            if (displayedCapsuleExpansion >= 0.98f) {
+                delay(700)
+                sharedArtworkTransition = false
+            }
+        } else if (
+            page == "本地" &&
+            !capsuleIsDragging &&
+            capsuleExpansion <= 0.001f &&
+            animatedCapsuleExpansion <= 0.001f
+        ) {
+            delay(450)
+            sharedArtworkTransition = false
+        }
+    }
+
     val animatedCollapse by animateFloatAsState(
         targetValue = headerCollapse,
         animationSpec = spring(
@@ -384,6 +422,7 @@ fun AetherApp(
         headerCollapse = 0f
         capsuleExpansion = 0f
         capsuleIsDragging = false
+        sharedArtworkTransition = false
     }
 
     MaterialTheme(
@@ -435,6 +474,7 @@ fun AetherApp(
                             onClick = {
                                 page = "设置"
                                 headerCollapse = 0f
+                                sharedArtworkTransition = false
                             },
                             contentPadding = PaddingValues(
                                 horizontal = 10.dp,
@@ -454,6 +494,7 @@ fun AetherApp(
                                 headerCollapse = 0f
                                 capsuleExpansion = 0f
                                 capsuleIsDragging = false
+                                sharedArtworkTransition = false
                             }
                         ) {
                             Text(
@@ -514,6 +555,7 @@ fun AetherApp(
                                                 index
                                             )
 
+                                            sharedArtworkTransition = false
                                             page = "播放"
                                             headerCollapse = 0f
                                             capsuleExpansion = 0f
@@ -537,6 +579,7 @@ fun AetherApp(
                                             isPlaying = isPlaying,
                                             audioPlayer = audioPlayer,
                                             onOpenPlayer = {
+                                                sharedArtworkTransition = false
                                                 capsuleExpansion = 0f
                                                 capsuleIsDragging = false
                                                 page = "播放"
@@ -545,6 +588,10 @@ fun AetherApp(
                                             onDragProgress = { progress ->
                                                 capsuleIsDragging = true
                                                 capsuleExpansion = progress
+
+                                                if (progress > 0.001f) {
+                                                    sharedArtworkTransition = true
+                                                }
                                             },
                                             onDragEnd = { shouldExpand ->
                                                 capsuleIsDragging = false
@@ -586,10 +633,14 @@ fun AetherApp(
                                     headerCollapse = 0f
                                     capsuleExpansion = 0f
                                     capsuleIsDragging = false
+                                    sharedArtworkTransition = false
                                 },
                                 onArtworkPosition = { rect ->
                                     playerArtworkRect = rect
-                                }
+                                },
+                                artworkAlpha = if (
+                                    sharedArtworkTransition
+                                ) 0f else 1f
                             )
 
                             "设置" -> SettingsPage(
@@ -625,12 +676,11 @@ fun AetherApp(
                             .graphicsLayer {
                                 alpha = expansion
 
-                                val scale = 0.82f + 0.18f * expansion
-                                scaleX = scale
-                                scaleY = scale
-
-                                translationY =
-                                    size.height * (1f - expansion) * 0.28f
+                                // 保持播放页封面目标位置稳定，
+                                // 由共享封面负责移动和放大。
+                                scaleX = 1f
+                                scaleY = 1f
+                                translationY = 0f
                             },
                         contentAlignment = Alignment.Center
                     ) {
@@ -652,13 +702,57 @@ fun AetherApp(
                                 capsuleIsDragging = false
                                 page = "本地"
                                 headerCollapse = 0f
+                                sharedArtworkTransition = false
                             },
                             onArtworkPosition = { rect ->
                                 playerArtworkRect = rect
-                            }
+                            },
+                            artworkAlpha = 0f
                         )
                     }
                 }
+            }
+
+            // 共享封面：从胶囊封面位置移动到播放页封面位置。
+            if (
+                sharedArtworkTransition &&
+                capsuleArtwork != null &&
+                capsuleArtworkRect != null &&
+                playerArtworkRect != null &&
+                (page == "本地" || page == "播放")
+            ) {
+                val start = capsuleArtworkRect!!
+                val end = playerArtworkRect!!
+
+                val progress = displayedCapsuleExpansion.coerceIn(0f, 1f)
+
+                val left = start.left + (end.left - start.left) * progress
+                val top = start.top + (end.top - start.top) * progress
+                val width = start.width + (end.width - start.width) * progress
+                val height = start.height + (end.height - start.height) * progress
+
+                val corner = 12f + 12f * progress
+
+                Image(
+                    bitmap = capsuleArtwork!!.asImageBitmap(),
+                    contentDescription = "专辑封面过渡",
+                    modifier = Modifier
+                        .offset {
+                            IntOffset(
+                                left.roundToInt(),
+                                top.roundToInt()
+                            )
+                        }
+                        .size(
+                            with(density) { width.toDp() },
+                            with(density) { height.toDp() }
+                        )
+                        .graphicsLayer {
+                            shape = RoundedCornerShape(corner.dp)
+                            clip = true
+                        },
+                    contentScale = ContentScale.Crop
+                )
             }
         }
     }
